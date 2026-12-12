@@ -13,7 +13,8 @@
 #   open model (vLLM on the cluster, reached through an SSH tunnel on localhost:8200):
 #     MODEL=hosted_vllm/Qwen/Qwen3.8-27B API_BASE=http://localhost:8200/v1 TEMPERATURE=1.0 \
 #     REASONING_EFFORT=medium WORKERS=4 SLICE=0:25 OUT=qwen_nca ... ./run_luna.sh
-#     (cost is $0: the model is registered with zero price in model_registry.json, so cost
+#     (cost is ~$0: the model is registered at a nominal 1e-12 $/token in model_registry.json (mini-swe-agent
+#      rejects a cost of exactly 0), so cost
 #      tracking stays on and no OPENAI_API_KEY is needed)
 #
 # Based on the TA template (nca-project/scratch/template-nca/eval.sh) and Alessandro's
