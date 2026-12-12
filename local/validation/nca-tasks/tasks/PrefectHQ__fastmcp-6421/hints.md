@@ -1,0 +1,3 @@
+Could this be assigned to me? The cause is that `logging/setLevel` is handled by the parent and stored in its per-session store, while a mounted tool builds its `Context` from the child server, whose store is empty. I have a change ready that also records the level with the client session (connection state, or the session when there is no connection) and lets `Context.log()` fall back to it, with a test for the mounted case: https://github.com/Vivek1898/fastmcp/commits/fix/6299-mounted-set-logging-level
+
+🤖 Generated with Claude Code

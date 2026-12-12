@@ -1,0 +1,1 @@
+I'll label this as a bug, since clearly the parens could just be removed. Thanks for reporting!

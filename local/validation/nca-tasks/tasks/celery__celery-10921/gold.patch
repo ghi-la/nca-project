@@ -1,0 +1,55 @@
+diff --git a/celery/app/utils.py b/celery/app/utils.py
+index 6039873ff74..6c7107581bf 100644
+--- a/celery/app/utils.py
++++ b/celery/app/utils.py
+@@ -146,7 +146,9 @@ def without_defaults(self):
+         return Settings({}, self.maps[:-1])
+ 
+     def value_set_for(self, key):
+-        return key in self.without_defaults()
++        self.finalize()
++        # Also find settings given with a namespace or an old setting name.
++        return key in Settings({}, self.maps[:-1], self._keys, self.prefix)
+ 
+     def find_option(self, name, namespace=''):
+         """Search for option by name.
+diff --git a/celery/backends/database/__init__.py b/celery/backends/database/__init__.py
+index e0d7523b23f..a740574c3fe 100644
+--- a/celery/backends/database/__init__.py
++++ b/celery/backends/database/__init__.py
+@@ -68,8 +68,12 @@ def __init__(self, dburi=None, engine_options=None, url=None, **kwargs):
+         # Override retry defaults to preserve backward compatibility.
+         # Previously, DatabaseBackend used a custom @retry decorator that always
+         # retried with max_retries=3. We maintain this behavior by default.
+-        self.always_retry = conf.get('result_backend_always_retry', True)
+-        self.max_retries = conf.get('result_backend_max_retries', 3)
++        # Both settings always have a value, so check if the user set them.
++        # None also means the default.
++        if not conf.value_set_for('result_backend_always_retry') or self.always_retry is None:
++            self.always_retry = True
++        if not conf.value_set_for('result_backend_max_retries') or self.max_retries is None:
++            self.max_retries = 3
+ 
+         if self.extended_result:
+             self.task_cls = TaskExtended
+diff --git a/docs/userguide/configuration.rst b/docs/userguide/configuration.rst
+index 3a75eac28ee..167a49a928d 100644
+--- a/docs/userguide/configuration.rst
++++ b/docs/userguide/configuration.rst
+@@ -902,7 +902,7 @@ Default: :const:`False`
+     setting to :const:`True` by default to preserve backward compatibility
+     with the automatic retry behavior that was previously provided by an
+     internal ``@retry`` decorator. Other backends continue to default to
+-    :const:`False`.
++    :const:`False`. Setting it to :const:`None` also gives :const:`True`.
+ 
+ If enabled, the backend will try to retry on the event of recoverable
+ exceptions instead of propagating the exception.
+@@ -942,6 +942,7 @@ Default: Inf
+     setting to ``3`` by default to preserve backward compatibility with the
+     behavior previously provided by an internal ``@retry`` decorator.
+     Other backends continue to default to :const:`Inf` (unlimited retries).
++    Setting it to :const:`None` also gives ``3``.
+ 
+ This is the maximum number of retries in case of recoverable exceptions.
+ 

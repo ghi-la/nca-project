@@ -1,0 +1,160 @@
+diff --git a/celery/bin/base.py b/celery/bin/base.py
+index be3999236bc..4250de14d80 100644
+--- a/celery/bin/base.py
++++ b/celery/bin/base.py
+@@ -1,4 +1,5 @@
+ """Click customizations for Celery."""
++import inspect
+ import json
+ import numbers
+ from collections import OrderedDict
+@@ -140,24 +141,91 @@ def handle_remote_command_error(command: str, exc: Exception) -> None:
+     ) from exc
+ 
+ 
++def _preload_option_names(app):
++    return [option.name for option in app.user_options.get('preload', ())]
++
++
++def _callback_accepts_keyword(fun, name):
++    """Whether ``fun`` can take ``name`` without raising ``TypeError``."""
++    try:
++        parameters = inspect.signature(fun).parameters.values()
++    except (TypeError, ValueError):
++        return False
++    for parameter in parameters:
++        if parameter.kind is inspect.Parameter.VAR_KEYWORD:
++            return True
++        if parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
++            continue
++        if parameter.name == name:
++            return True
++    return False
++
++
++def _take_preload_options(app, kwargs, fun):
++    """Copy preload values and drop only those ``fun`` cannot accept."""
++    taken = {}
++    for name in _preload_option_names(app):
++        if name not in kwargs:
++            continue
++        taken[name] = kwargs[name]
++        if not _callback_accepts_keyword(fun, name):
++            kwargs.pop(name)
++    return taken
++
++
++def _handles_preload_options(fun):
++    seen = set()
++    while fun is not None and id(fun) not in seen:
++        seen.add(id(fun))
++        if getattr(fun, '_handles_preload_options', False):
++            return True
++        fun = getattr(fun, '__wrapped__', None)
++    return False
++
++
++def _mark_preload_handler(wrapper, wrapped):
++    wrapper = update_wrapper(wrapper, wrapped)
++    wrapper._handles_preload_options = True
++    return wrapper
++
++
+ def handle_preload_options(f):
+     """Extract preload options and return a wrapped callable."""
++    if _handles_preload_options(f):
++        return f
++
+     def caller(ctx, *args, **kwargs):
+         app = ctx.obj.app
++        options = _take_preload_options(app, kwargs, f)
++        if options:
++            user_preload_options.send(sender=f, app=app, options=options)
++        return f(ctx, *args, **kwargs)
+ 
+-        preload_options = [o.name for o in app.user_options.get('preload', [])]
++    return _mark_preload_handler(caller, f)
+ 
+-        if preload_options:
+-            user_options = {
+-                preload_option: kwargs[preload_option]
+-                for preload_option in preload_options
+-            }
+ 
+-            user_preload_options.send(sender=f, app=app, options=user_options)
++def consume_preload_options(fun):
++    """Deliver preload options and drop only values the callback cannot accept.
+ 
+-        return f(ctx, *args, **kwargs)
++    Preload options are added to every sub-command, including commands
++    installed through the ``celery.commands`` entry-point group. Click
++    forwards them as keyword arguments. A callback with no ``**kwargs``
++    and no matching parameter then raises ``TypeError``. Those values are
++    delivered through ``user_preload_options`` instead. A callback that can
++    accept the name, including ``worker``, ``beat``, and ``events``, keeps it.
++    """
++    if fun is None or _handles_preload_options(fun):
++        return fun
++
++    def caller(*args, **kwargs):
++        ctx = click.get_current_context()
++        app = ctx.obj.app
++        options = _take_preload_options(app, kwargs, fun)
++        if options:
++            user_preload_options.send(sender=fun, app=app, options=options)
++        return fun(*args, **kwargs)
+ 
+-    return update_wrapper(caller, f)
++    return _mark_preload_handler(caller, fun)
+ 
+ 
+ class CeleryOption(click.Option):
+diff --git a/celery/bin/celery.py b/celery/bin/celery.py
+index e1fae1a7761..77033d8a394 100644
+--- a/celery/bin/celery.py
++++ b/celery/bin/celery.py
+@@ -13,7 +13,7 @@
+ from celery import VERSION_BANNER
+ from celery.app.utils import find_app
+ from celery.bin.amqp import amqp
+-from celery.bin.base import CeleryCommand, CeleryOption, CLIContext
++from celery.bin.base import CeleryCommand, CeleryOption, CLIContext, consume_preload_options
+ from celery.bin.beat import beat
+ from celery.bin.call import call
+ from celery.bin.control import control, inspect, status
+@@ -159,8 +159,13 @@ def celery(ctx, app, broker, result_backend, loader, config, workdir,
+     beat.params.extend(ctx.obj.app.user_options.get('beat', []))
+     events.params.extend(ctx.obj.app.user_options.get('events', []))
+ 
++    # Plugin callbacks such as Flower do not declare these options. Take
++    # them off the keyword arguments before Click calls the callback (#7894).
++    preload_options = ctx.obj.app.user_options.get('preload', ())
+     for command in celery.commands.values():
+-        command.params.extend(ctx.obj.app.user_options.get('preload', []))
++        command.params.extend(preload_options)
++        if preload_options:
++            command.callback = consume_preload_options(command.callback)
+ 
+ 
+ @celery.command(cls=CeleryCommand)
+diff --git a/docs/userguide/extending.rst b/docs/userguide/extending.rst
+index beb1caec88f..5061622cfa2 100644
+--- a/docs/userguide/extending.rst
++++ b/docs/userguide/extending.rst
+@@ -782,6 +782,16 @@ Preload options
+ The :program:`celery` umbrella command supports the concept of 'preload
+ options'.  These are special options passed to all sub-commands.
+ 
++.. versionchanged:: 5.7
++
++    Preload options now work with commands installed through the
++    ``celery.commands`` entry point (e.g. Flower). A callback that cannot
++    accept an option receives it only through ``user_preload_options``.
++    The signal is now sent for every sub-command. Built-in commands that
++    never used ``handle_preload_options``, such as :program:`report`, send
++    ``user_preload_options`` too, because ``consume_preload_options`` wraps
++    every command. That is the intended behavior.
++
+ You can add new preload options, for example to specify a configuration
+ template:
+ 

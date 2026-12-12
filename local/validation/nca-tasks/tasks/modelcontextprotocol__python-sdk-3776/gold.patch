@@ -1,0 +1,106 @@
+diff --git a/docs/advanced/extensions.md b/docs/advanced/extensions.md
+index e8793b8cb1..e0ba0669d6 100644
+--- a/docs/advanced/extensions.md
++++ b/docs/advanced/extensions.md
+@@ -25,10 +25,10 @@ Done. The server now advertises `io.modelcontextprotocol/ui` under
+     Extensions are fixed at construction. There is no `add_extension` to call later:
+     a server's capability map should not change while clients are connected to it.
+ 
+-The capability map rides `server/discover`, which is a **2026-07-28** path. A legacy
+-`initialize` handshake has nowhere to put it, so a legacy client simply doesn't see
+-the extension. Design for that: an extension *augments* a server, it must not be the
+-only way the server is usable.
++The capability map rides `server/discover` on **2026-07-28** connections and the
++`initialize` result on legacy ones. A client that doesn't know an extension ignores
++it. Design for that: an extension *augments* a server, it must not be the only way
++the server is usable.
+ 
+ ## Writing your own
+ 
+diff --git a/scripts/gen_surface_types.py b/scripts/gen_surface_types.py
+index d77eedc480..230e704682 100644
+--- a/scripts/gen_surface_types.py
++++ b/scripts/gen_surface_types.py
+@@ -31,6 +31,12 @@
+ # gets its typed `$ref` stripped by `make_server_info_opaque` below.
+ SERVER_INFO_META_PROPERTY = "io.modelcontextprotocol/serverInfo"
+ 
++LEGACY_EXTENSIONS_FIELD = {
++    "additionalProperties": {"additionalProperties": True, "properties": {}, "type": "object"},
++    "description": "Optional MCP extensions that the peer supports, keyed by extension identifier.",
++    "type": "object",
++}
++
+ # schema.ts -> schema.json renders TypeScript `number` as JSON Schema
+ # `integer` at these sites; patch the JSON before codegen so floats validate.
+ # Patched to `["integer", "number"]` (not bare `"number"`) so codegen emits
+@@ -68,6 +74,10 @@
+             {"additionalProperties": True, "properties": {}, "type": "object"},
+             {"anyOf": [{"additionalProperties": True, "properties": {}, "type": "object"}, {"type": "boolean"}]},
+         ),
++        # Extensions are negotiated through `initialize` before 2026-07-28 too (e.g. MCP Apps);
++        # carry the 2026-07-28 field so the result sieve doesn't drop a server's acceptance.
++        ("$defs/ClientCapabilities/properties/extensions", None, LEGACY_EXTENSIONS_FIELD),
++        ("$defs/ServerCapabilities/properties/extensions", None, LEGACY_EXTENSIONS_FIELD),
+     ],
+     "2026-07-28": [
+         ("$defs/NumberSchema/properties/default/type", "number", ["integer", "number"]),
+@@ -149,6 +159,8 @@ def load_pinned() -> list[dict[str, str]]:
+ def patch_schema(schema: dict[str, Any], patches: list[tuple[str, Any, Any]]) -> None:
+     """Apply `(path, old, new)` JSON-pointer-ish patches in place, asserting the old value.
+ 
++    An `old` of `None` asserts the key is absent, so a patch can add a property.
++
+     Path segments use JSON-pointer escaping (`~1` for `/`, `~0` for `~`) so keys
+     that themselves contain a slash (the reserved `io.modelcontextprotocol/*`
+     `_meta` keys) are addressable.
+@@ -158,8 +170,8 @@ def patch_schema(schema: dict[str, Any], patches: list[tuple[str, Any, Any]]) ->
+         node: Any = schema
+         for part in parts:
+             node = node[int(part) if part.isdigit() else part]
+-        if node[leaf] != old:
+-            raise SystemExit(f"schema patch {path}: expected {old!r}, found {node[leaf]!r}")
++        if node.get(leaf) != old:
++            raise SystemExit(f"schema patch {path}: expected {old!r}, found {node.get(leaf)!r}")
+         node[leaf] = new
+ 
+ 
+diff --git a/src/mcp-types/mcp_types/_v2025_11_25/__init__.py b/src/mcp-types/mcp_types/_v2025_11_25/__init__.py
+index 5ffd15f0ec..1210a80aff 100644
+--- a/src/mcp-types/mcp_types/_v2025_11_25/__init__.py
++++ b/src/mcp-types/mcp_types/_v2025_11_25/__init__.py
+@@ -218,6 +218,10 @@ class ClientCapabilities(WireModel):
+     """
+     Present if the client supports task-augmented requests.
+     """
++    extensions: dict[str, dict[str, Any]] | None = None
++    """
++    Optional MCP extensions that the peer supports, keyed by extension identifier.
++    """
+ 
+ 
+ class Argument(WireModel):
+@@ -1132,6 +1136,10 @@ class ServerCapabilities(WireModel):
+     """
+     Present if the server offers any tools to call.
+     """
++    extensions: dict[str, dict[str, Any]] | None = None
++    """
++    Optional MCP extensions that the peer supports, keyed by extension identifier.
++    """
+ 
+ 
+ class SetLevelRequestParams(WireModel):
+diff --git a/src/mcp/server/lowlevel/server.py b/src/mcp/server/lowlevel/server.py
+index 6ce537182e..cbcf103d01 100644
+--- a/src/mcp/server/lowlevel/server.py
++++ b/src/mcp/server/lowlevel/server.py
+@@ -557,7 +557,7 @@ def create_initialization_options(
+             capabilities=self.get_capabilities(
+                 notification_options or NotificationOptions(),
+                 experimental_capabilities,
+-                extensions if extensions is not None else self.extensions,
++                extensions,
+             ),
+             instructions=self.instructions,
+             website_url=self.website_url,

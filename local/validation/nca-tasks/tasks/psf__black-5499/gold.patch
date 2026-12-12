@@ -1,0 +1,101 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 1871c688ee0..21ee660bf17 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -21,6 +21,9 @@
+ 
+ <!-- Changes to how Black can be configured -->
+ 
++- Enable the cache when using `--diff` to skip unmodified files and record unmodified
++  files as well-formatted (#5499)
++
+ ### Packaging
+ 
+ <!-- Changes to how Black is packaged, such as dependency requirements -->
+diff --git a/docs/usage_and_configuration/file_collection_and_discovery.md b/docs/usage_and_configuration/file_collection_and_discovery.md
+index 330e1fef987..a5e8b419a53 100644
+--- a/docs/usage_and_configuration/file_collection_and_discovery.md
++++ b/docs/usage_and_configuration/file_collection_and_discovery.md
+@@ -7,8 +7,8 @@ time.
+ 
+ ## Ignoring unmodified files
+ 
+-_Black_ remembers files it has already formatted, unless the `--diff` flag is used or
+-code is passed via standard input. This information is stored per-user. The exact
++_Black_ remembers files it has already formatted, unless code is passed via standard
++input or the `--no-cache` flag is used. This information is stored per-user. The exact
+ location of the file depends on the _Black_ version and the system on which _Black_ is
+ run. The file is non-portable. The standard location on common operating systems is:
+ 
+diff --git a/src/black/__init__.py b/src/black/__init__.py
+index 675ea87f47c..847c4d2789a 100644
+--- a/src/black/__init__.py
++++ b/src/black/__init__.py
+@@ -1013,16 +1013,17 @@ def reformat_one(
+                 cache = Cache.read(mode)
+             else:
+                 cache = Cache.read(mode, cache_dir)
+-            if cache is not None and write_back not in (
+-                WriteBack.DIFF,
+-                WriteBack.COLOR_DIFF,
+-            ):
++            if cache is not None:
+                 if not cache.is_changed(src):
+                     changed = Changed.CACHED
+             if changed is not Changed.CACHED and format_file_in_place(
+                 src, fast=fast, write_back=write_back, mode=mode, lines=lines
+             ):
+                 changed = Changed.YES
++            can_cache_unmodified = (
++                write_back in (WriteBack.CHECK, WriteBack.DIFF, WriteBack.COLOR_DIFF)
++                and changed is Changed.NO
++            )
+             # Formatting only some lines doesn't make the whole file formatted, and
+             # the cache key doesn't include the line ranges, so don't record it.
+             if (
+@@ -1030,7 +1031,7 @@ def reformat_one(
+                 and not lines
+                 and (
+                     (write_back is WriteBack.YES and changed is not Changed.CACHED)
+-                    or (write_back is WriteBack.CHECK and changed is Changed.NO)
++                    or can_cache_unmodified
+                 )
+             ):
+                 cache.write([src])
+diff --git a/src/black/concurrency.py b/src/black/concurrency.py
+index 9953030cf04..88bfda82249 100644
+--- a/src/black/concurrency.py
++++ b/src/black/concurrency.py
+@@ -180,10 +180,7 @@ async def schedule_formatting(
+         cache = Cache.read(mode)
+     else:
+         cache = Cache.read(mode, cache_dir)
+-    if cache is not None and write_back not in (
+-        WriteBack.DIFF,
+-        WriteBack.COLOR_DIFF,
+-    ):
++    if cache is not None:
+         sources, cached = cache.filtered_cached(sources)
+         for src in sorted(cached):
+             report.done(src, Changed.CACHED)
+@@ -237,11 +234,15 @@ async def schedule_formatting(
+                 report.failed(src, exc)
+             else:
+                 changed = Changed.YES if task.result() else Changed.NO
+-                # If the file was written back or was successfully checked as
+-                # well-formatted, store this information in the cache.
+-                if write_back is WriteBack.YES or (
+-                    write_back is WriteBack.CHECK and changed is Changed.NO
+-                ):
++                can_cache_unmodified = (
++                    write_back in (
++                        WriteBack.CHECK,
++                        WriteBack.DIFF,
++                        WriteBack.COLOR_DIFF,
++                    )
++                    and changed is Changed.NO
++                )
++                if write_back is WriteBack.YES or can_cache_unmodified:
+                     sources_to_cache.append(src)
+                 report.done(src, changed)
+         if cancelled:

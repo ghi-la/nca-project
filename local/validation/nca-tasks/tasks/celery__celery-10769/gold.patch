@@ -1,0 +1,173 @@
+diff --git a/Changelog.rst b/Changelog.rst
+index f050affc951..388d9757570 100644
+--- a/Changelog.rst
++++ b/Changelog.rst
+@@ -12,6 +12,10 @@ an overview of what's new in Celery 5.6.
+ Unreleased
+ ==========
+ 
++- ``countdown`` and numeric ``expires`` now use elapsed seconds across DST
++  transitions instead of wall-clock arithmetic in task protocols 1 and 2.
++  Timedelta-based Beat schedules also continue running across DST fall-back
++  transitions (#10769, #6438).
+ - Fix ``%%`` in node and host format strings to produce a literal percent sign.
+   Previously ``%%h``, ``%%n`` and ``%%d`` expanded the variable after an extra
+   percent sign. Log and pid file paths passed through ``celery multi`` are formatted
+diff --git a/celery/app/amqp.py b/celery/app/amqp.py
+index 2b593291db1..22f5fc4cb02 100644
+--- a/celery/app/amqp.py
++++ b/celery/app/amqp.py
+@@ -2,7 +2,6 @@
+ import numbers
+ from collections import namedtuple
+ from collections.abc import Mapping
+-from datetime import timedelta
+ from weakref import WeakValueDictionary
+ 
+ from kombu import Connection, Consumer, Exchange, Producer, Queue, pools
+@@ -14,7 +13,7 @@
+ from celery.utils.nodenames import anon_nodename
+ from celery.utils.saferepr import saferepr
+ from celery.utils.text import indent as textindent
+-from celery.utils.time import maybe_make_aware
++from celery.utils.time import add_seconds_to_datetime, maybe_make_aware
+ 
+ from . import routes as _routes
+ 
+@@ -345,14 +344,14 @@ def as_task_v2(self, task_id, name, args=None, kwargs=None,
+             now = now or self.app.now()
+             timezone = timezone or self.app.timezone
+             eta = maybe_make_aware(
+-                now + timedelta(seconds=countdown), tz=timezone,
++                add_seconds_to_datetime(now, countdown), tz=timezone,
+             )
+         if isinstance(expires, numbers.Real):
+             self._verify_seconds(expires, 'expires')
+             now = now or self.app.now()
+             timezone = timezone or self.app.timezone
+             expires = maybe_make_aware(
+-                now + timedelta(seconds=expires), tz=timezone,
++                add_seconds_to_datetime(now, expires), tz=timezone,
+             )
+         if not isinstance(eta, str):
+             eta = eta and eta.isoformat()
+@@ -436,11 +435,11 @@ def as_task_v1(self, task_id, name, args=None, kwargs=None,
+         if countdown:  # convert countdown to ETA
+             self._verify_seconds(countdown, 'countdown')
+             now = now or self.app.now()
+-            eta = now + timedelta(seconds=countdown)
++            eta = add_seconds_to_datetime(now, countdown)
+         if isinstance(expires, numbers.Real):
+             self._verify_seconds(expires, 'expires')
+             now = now or self.app.now()
+-            expires = now + timedelta(seconds=expires)
++            expires = add_seconds_to_datetime(now, expires)
+         if not isinstance(eta, str):
+             eta = eta and eta.isoformat()
+         if not isinstance(expires, str):
+diff --git a/celery/utils/time.py b/celery/utils/time.py
+index ca30508966a..e54b29b5d6b 100644
+--- a/celery/utils/time.py
++++ b/celery/utils/time.py
+@@ -34,7 +34,7 @@
+     'LocalTimezone', 'timezone', 'maybe_timedelta',
+     'delta_resolution', 'remaining', 'rate', 'weekday',
+     'humanize_seconds', 'maybe_iso8601', 'is_naive',
+-    'make_aware', 'localize', 'to_utc', 'maybe_make_aware',
++    'add_seconds_to_datetime', 'make_aware', 'localize', 'to_utc', 'maybe_make_aware',
+     'ffwd', 'utcoffset', 'adjust_timestamp',
+     'get_exponential_backoff_interval',
+ )
+@@ -211,12 +211,13 @@ def delta_resolution(dt: datetime, delta: timedelta) -> datetime:
+     args = dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second
+     for res, predicate in resolutions:
+         if predicate(delta) >= 1.0:
+-            return datetime(*args[:res], tzinfo=dt.tzinfo)
++            # Keep the same occurrence when rounding a repeated local time.
++            return datetime(*args[:res], tzinfo=dt.tzinfo, fold=dt.fold)
+     return dt
+ 
+ 
+ def remaining(
+-        start: datetime, ends_in: timedelta, now: datetime | None = None,
++        start: datetime, ends_in: timedelta | ffwd, now: datetime | None = None,
+         relative: bool = False) -> timedelta:
+     """Calculate the real remaining time for a start date and a timedelta.
+ 
+@@ -224,7 +225,7 @@ def remaining(
+ 
+     Arguments:
+         start (~datetime.datetime): Starting date.
+-        ends_in (~datetime.timedelta): The end delta.
++        ends_in (~datetime.timedelta, ~celery.utils.time.ffwd): The end delta.
+         relative (bool): If enabled the end time will be calculated
+             using :func:`delta_resolution` (i.e., rounded to the
+             resolution of `ends_in`).
+@@ -235,7 +236,10 @@ def remaining(
+         ~datetime.timedelta: Remaining time.
+     """
+     now = now or datetime.now(datetime_timezone.utc)
+-    end_date = start + ends_in
++    if isinstance(ends_in, timedelta):
++        end_date = add_seconds_to_datetime(start, ends_in.total_seconds())
++    else:
++        end_date = start + ends_in
+     if relative:
+         end_date = delta_resolution(end_date, ends_in).replace(microsecond=0)
+ 
+@@ -333,6 +337,14 @@ def is_naive(dt: datetime) -> bool:
+     return dt.tzinfo is None or dt.tzinfo.utcoffset(dt) is None
+ 
+ 
++def add_seconds_to_datetime(dt: datetime, seconds: float) -> datetime:
++    """Add elapsed seconds, preserving naive datetime behavior."""
++    delta = timedelta(seconds=seconds)
++    if is_naive(dt):
++        return dt + delta
++    return (dt.astimezone(datetime_timezone.utc) + delta).astimezone(dt.tzinfo)
++
++
+ def _can_detect_ambiguous(tz: tzinfo) -> bool:
+     """Helper function to determine if a timezone can detect ambiguous times using dateutil."""
+ 
+diff --git a/docs/userguide/calling.rst b/docs/userguide/calling.rst
+index 5d236b5c512..03f6e702ed3 100644
+--- a/docs/userguide/calling.rst
++++ b/docs/userguide/calling.rst
+@@ -267,6 +267,13 @@ a shortcut to set ETA by seconds into the future.
+     >>> result.get()    # this takes at least 3 seconds to return
+     4
+ 
++.. note::
++
++    ``countdown`` and numeric ``expires`` values use elapsed seconds across
++    daylight saving time (DST) changes. A value of ``86400`` means 24 hours.
++    When the clock changes by one hour, an interval starting at noon ends
++    at 13:00 the next day across spring-forward, or 11:00 across fall-back.
++
+ The task is guaranteed to be executed at some time *after* the
+ specified date and time, but not necessarily at that exact time.
+ Possible reasons for broken deadlines may include many items waiting
+diff --git a/docs/userguide/periodic-tasks.rst b/docs/userguide/periodic-tasks.rst
+index 9d7f45dd836..2a943b12c44 100644
+--- a/docs/userguide/periodic-tasks.rst
++++ b/docs/userguide/periodic-tasks.rst
+@@ -159,7 +159,17 @@ be sent in 30 second intervals (the first task will be sent 30 seconds
+ after `celery beat` starts, and then every 30 seconds
+ after the last run).
+ 
+-A Crontab like schedule also exists, see the section on `Crontab schedules`_.
++.. note::
++
++    With the default ``relative=False``, numeric and
++    :class:`~datetime.timedelta` schedules use elapsed time across daylight
++    saving time (DST) changes. For example, ``timedelta(days=1)`` is a
++    24-hour interval. When the clock changes by one hour, a task last run
++    at noon becomes due at 13:00 the next day across spring-forward, or
++    11:00 across fall-back.
++
++    To run a task at the same local time every day, use :ref:`beat-crontab`.
++    For example, ``crontab(hour=12, minute=0)`` schedules a task at noon.
+ 
+ Like with :command:`cron`, the tasks may overlap if the first task doesn't complete
+ before the next. If that's a concern you should use a locking

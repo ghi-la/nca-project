@@ -1,0 +1,148 @@
+diff --git a/docs/servers/telemetry.mdx b/docs/servers/telemetry.mdx
+index 6b0c238dc6..253a1ff7d2 100644
+--- a/docs/servers/telemetry.mdx
++++ b/docs/servers/telemetry.mdx
+@@ -433,7 +433,7 @@ def risky_operation() -> str:
+     raise ValueError("Something went wrong")
+ ```
+ 
+-The `tools/call risky_operation` server span gets status `ERROR` with the error message as its description, an exception event carrying the stack trace, and an `error.type` attribute. FastMCP wraps exceptions raised by a tool in a `ToolError`, so tool failures report `error.type` as `tool_error`; other failures report the exception class name.
++The `tools/call risky_operation` server span gets status `ERROR` with the error message as its description, an exception event carrying the stack trace, and an `error.type` attribute. FastMCP wraps exceptions raised by a tool in a `ToolError`, so tool failures report `error.type` as `tool_error`. A request rejected with a JSON-RPC error, such as a read of an unknown resource, reports the error code (for example `-32602`) as both `error.type` and `rpc.response.status_code`. Other failures report the exception class name.
+ 
+ ## Attributes Reference
+ 
+@@ -450,10 +450,12 @@ FastMCP implements the [OpenTelemetry MCP semantic conventions](https://opentele
+ | `mcp.method.name` | The MCP method being called (`tools/call`, `resources/read`, `prompts/get`, `tasks/get`, etc.) |
+ | `mcp.protocol.version` | The negotiated MCP protocol version for the request |
+ | `mcp.session.id` | Session identifier for the MCP connection |
++| `jsonrpc.request.id` | JSON-RPC request ID (on server spans for inbound requests) |
+ | `mcp.resource.uri` | The resource URI (for resource operations) |
+ | `gen_ai.tool.name` | Tool name (on `tools/call` spans) |
+ | `gen_ai.prompt.name` | Prompt name (on `prompts/get` spans) |
+-| `error.type` | Error classification (`tool_error` for ToolError, otherwise exception class name) |
++| `error.type` | Error classification (the JSON-RPC error code for protocol errors, `tool_error` for ToolError, otherwise exception class name) |
++| `rpc.response.status_code` | JSON-RPC error code (on spans that failed with a protocol error) |
+ 
+ ### Auth Attributes
+ 
+diff --git a/fastmcp_slim/fastmcp/client/telemetry.py b/fastmcp_slim/fastmcp/client/telemetry.py
+index 785346ba92..168ce8d80f 100644
+--- a/fastmcp_slim/fastmcp/client/telemetry.py
++++ b/fastmcp_slim/fastmcp/client/telemetry.py
+@@ -5,8 +5,11 @@
+ 
+ from opentelemetry.trace import Span, SpanKind, Status, StatusCode
+ 
+-from fastmcp.exceptions import ToolError as _ToolError
+-from fastmcp.telemetry import get_tracer, restore_dropped_attributes
++from fastmcp.telemetry import (
++    error_span_attributes,
++    get_tracer,
++    restore_dropped_attributes,
++)
+ 
+ 
+ @contextmanager
+@@ -58,10 +61,7 @@ def client_span(
+             yield span
+         except Exception as e:
+             if span.is_recording():
+-                error_type = (
+-                    "tool_error" if isinstance(e, _ToolError) else type(e).__qualname__
+-                )
+-                span.set_attribute("error.type", error_type)
++                span.set_attributes(error_span_attributes(e))
+                 span.record_exception(e)
+                 span.set_status(Status(StatusCode.ERROR, str(e)))
+             raise
+diff --git a/fastmcp_slim/fastmcp/server/telemetry.py b/fastmcp_slim/fastmcp/server/telemetry.py
+index 1226cda642..9765212c4b 100644
+--- a/fastmcp_slim/fastmcp/server/telemetry.py
++++ b/fastmcp_slim/fastmcp/server/telemetry.py
+@@ -15,8 +15,8 @@
+     get_current_span,
+ )
+ 
+-from fastmcp.exceptions import ToolError as _ToolError
+ from fastmcp.telemetry import (
++    error_span_attributes,
+     extract_trace_context,
+     get_tracer,
+     restore_dropped_attributes,
+@@ -80,18 +80,23 @@ def get_session_span_attributes() -> dict[str, str]:
+ 
+ 
+ def get_protocol_span_attributes() -> dict[str, str]:
+-    """Get the negotiated MCP protocol version for the current request.
++    """Get the protocol attributes for the current request.
+ 
+-    Mirrors the `mcp.protocol.version` attribute the SDK's own
+-    `OpenTelemetryMiddleware` sets — FastMCP drops that middleware to avoid a
+-    duplicate SERVER span, so this restores the attribute on FastMCP's span.
++    Mirrors the `mcp.protocol.version` and `jsonrpc.request.id` attributes the
++    SDK's own `OpenTelemetryMiddleware` sets — FastMCP drops that middleware to
++    avoid a duplicate SERVER span, so this restores them on FastMCP's span.
+     """
+     from fastmcp.server.dependencies import fastmcp_request_ctx
+ 
+     req_ctx = fastmcp_request_ctx.get()
+-    if req_ctx is not None and req_ctx.protocol_version:
+-        return {"mcp.protocol.version": req_ctx.protocol_version}
+-    return {}
++    attrs: dict[str, str] = {}
++    if req_ctx is None:
++        return attrs
++    if req_ctx.protocol_version:
++        attrs["mcp.protocol.version"] = req_ctx.protocol_version
++    if req_ctx.request_id is not None:
++        attrs["jsonrpc.request.id"] = req_ctx.request_id
++    return attrs
+ 
+ 
+ def _get_parent_trace_context() -> Context | None:
+@@ -162,8 +167,7 @@ def _build_server_span_attrs(
+ def record_span_exception(span: Span, e: Exception) -> None:
+     """Record an exception and error status on a span."""
+     if span.is_recording():
+-        error_type = "tool_error" if isinstance(e, _ToolError) else type(e).__qualname__
+-        span.set_attribute("error.type", error_type)
++        span.set_attributes(error_span_attributes(e))
+         span.record_exception(e)
+         span.set_status(Status(StatusCode.ERROR, str(e)))
+ 
+diff --git a/fastmcp_slim/fastmcp/telemetry.py b/fastmcp_slim/fastmcp/telemetry.py
+index 61d751fede..ea936078c0 100644
+--- a/fastmcp_slim/fastmcp/telemetry.py
++++ b/fastmcp_slim/fastmcp/telemetry.py
+@@ -180,6 +180,23 @@ def inject_trace_context(
+     return meta
+ 
+ 
++def error_span_attributes(exception: BaseException) -> dict[str, str]:
++    """Map an exception to the `error.type` attributes for a failed MCP span.
++
++    Per the MCP semantic conventions, a JSON-RPC error reports its code as
++    both `error.type` and `rpc.response.status_code`; a tool error reports
++    `tool_error`; anything else reports its class name.
++    """
++    from fastmcp.exceptions import MCPError, ToolError
++
++    if isinstance(exception, MCPError):
++        code = str(exception.error.code)
++        return {"error.type": code, "rpc.response.status_code": code}
++    if isinstance(exception, ToolError):
++        return {"error.type": "tool_error"}
++    return {"error.type": type(exception).__qualname__}
++
++
+ def record_span_error(span: Span, exception: BaseException) -> None:
+     """Record an exception on a span and set error status."""
+     span.record_exception(exception)
+@@ -305,6 +322,7 @@ def extract_trace_context(meta: dict[str, Any] | None) -> Context:
+     "INSTRUMENTATION_NAME",
+     "TRACE_PARENT_KEY",
+     "TRACE_STATE_KEY",
++    "error_span_attributes",
+     "extract_trace_context",
+     "get_tracer",
+     "inject_trace_context",

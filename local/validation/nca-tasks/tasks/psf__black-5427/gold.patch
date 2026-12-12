@@ -1,0 +1,122 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index ccb989dd831..6dbeb46e067 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -82,6 +82,8 @@
+ 
+ <!-- Changes that affect Black's preview style -->
+ 
++- Split long stringified return annotations even when the function has parameters
++  (#5427)
+ - Fix crash in stub files when `# fmt: skip` is placed on a function in a group of
+   same-name decorated functions, such as `@overload`s or a property setter (#5430)
+ - Remove redundant parentheses around individual variables in unpacking targets (for
+diff --git a/src/black/linegen.py b/src/black/linegen.py
+index 50cbe65b3a5..203863661e8 100644
+--- a/src/black/linegen.py
++++ b/src/black/linegen.py
+@@ -907,9 +907,14 @@ def should_split_funcdef_with_rhs(line: Line, mode: Mode) -> bool:
+             track_bracket=id(leaf) in leaves_to_track,
+         )
+ 
+-    # we could also return true if the line is too long, and the return type is longer
+-    # than the param list. Or if `should_split_rhs` returns True.
+-    return result.magic_trailing_comma is not None
++    first_visible_return_leaf = next(
++        (leaf for leaf in return_type_leaves if leaf.value), None
++    )
++    return result.magic_trailing_comma is not None or (
++        first_visible_return_leaf is not None
++        and first_visible_return_leaf.type == token.STRING
++        and not is_line_short_enough(result, mode=mode)
++    )
+ 
+ 
+ class _BracketSplitComponent(Enum):
+diff --git a/src/black/trans.py b/src/black/trans.py
+index 1e5fd51a1ca..66b89d216a0 100644
+--- a/src/black/trans.py
++++ b/src/black/trans.py
+@@ -1972,6 +1972,8 @@ class StringParenWrapper(BaseStringSplitter, CustomSplitMapMixin):
+ 
+         * The line is a return/yield statement, which returns/yields a string.
+           OR
++        * The line is a function definition with a stringified return annotation.
++          OR
+         * The line is part of a ternary expression (e.g. `x = y if cond else
+           z`) such that the line starts with `else <string>`, where <string> is
+           some string.
+@@ -2030,6 +2032,7 @@ def do_splitter_match(self, line: Line) -> TMatchResult:
+ 
+         string_idx = (
+             self._return_match(LL)
++            or self._return_annotation_match(LL)
+             or self._else_match(LL)
+             or self._assert_match(LL)
+             or self._assign_match(LL)
+@@ -2088,6 +2091,33 @@ def _return_match(LL: list[Leaf]) -> int | None:
+ 
+         return None
+ 
++    @staticmethod
++    def _return_annotation_match(LL: list[Leaf]) -> int | None:
++        """Return the string index for a stringified return annotation."""
++        is_valid_index = is_valid_index_factory(LL)
++
++        for i, leaf in enumerate(LL):
++            if leaf.type != token.RARROW:
++                continue
++
++            string_idx = (
++                i + 2 if is_valid_index(i + 1) and is_empty_lpar(LL[i + 1]) else i + 1
++            )
++            if not is_valid_index(string_idx) or LL[string_idx].type != token.STRING:
++                return None
++
++            idx = StringParser().parse(LL, string_idx)
++            if (
++                is_valid_index(idx)
++                and LL[idx].type == token.COLON
++                and idx == len(LL) - 1
++            ):
++                return string_idx
++
++            return None
++
++        return None
++
+     @staticmethod
+     def _else_match(LL: list[Leaf]) -> int | None:
+         """
+@@ -2279,6 +2309,13 @@ def do_transform(
+         ends_with_comma = False
+         if LL[comma_idx].type == token.COMMA:
+             ends_with_comma = True
++        return_annotation_arrow_idx = (
++            string_idx - 2 if is_empty_lpar(LL[string_idx - 1]) else string_idx - 1
++        )
++        ends_with_return_annotation = (
++            LL[return_annotation_arrow_idx].type == token.RARROW
++            and LL[-1].type == token.COLON
++        )
+ 
+         leaves_to_steal_comments_from = [LL[string_idx]]
+         if ends_with_comma:
+@@ -2335,6 +2372,8 @@ def do_transform(
+             right_leaves = LL[string_idx + 1 :]
+             if ends_with_comma:
+                 right_leaves.pop()
++            if ends_with_return_annotation:
++                right_leaves.pop()
+ 
+             if old_parens_exist:
+                 assert right_leaves and right_leaves[-1].type == token.RPAR, (
+@@ -2382,6 +2421,8 @@ def do_transform(
+             comma_leaf = Leaf(token.COMMA, ",")
+             replace_child(LL[comma_idx], comma_leaf)
+             last_line.append(comma_leaf)
++        if ends_with_return_annotation:
++            append_leaves(last_line, line, [LL[-1]])
+ 
+         if old_rpar_leaf is not None:
+             for comment_leaf in line.comments_after(old_rpar_leaf):

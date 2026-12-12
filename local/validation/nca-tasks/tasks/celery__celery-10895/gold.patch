@@ -1,0 +1,94 @@
+diff --git a/CONTRIBUTORS.txt b/CONTRIBUTORS.txt
+index ceedb08a75f..fe48a3cd91d 100644
+--- a/CONTRIBUTORS.txt
++++ b/CONTRIBUTORS.txt
+@@ -315,3 +315,4 @@ Phan Kỳ, 2026/08/28
+ Arockia Rajamanickam, 2026/08/29
+ Michał Furgała, 2026/09/29
+ Hassan Rady, 2026/09/30
++Stanislav Shkolnyi, 2026/10/18
+diff --git a/celery/app/task.py b/celery/app/task.py
+index ba6dc29569e..94f02f849fc 100644
+--- a/celery/app/task.py
++++ b/celery/app/task.py
+@@ -1,4 +1,5 @@
+ """Task implementation: request context and the task base class."""
++import inspect
+ import sys
+ import types
+ 
+@@ -861,6 +862,43 @@ def retry(self, args=None, kwargs=None, exc=None, throw=True,
+         if not eta and countdown is None:
+             countdown = self.default_retry_delay
+ 
++        # Explicit args/kwargs can change how a task's parameters are passed
++        # on retry. Keep inherited values that do not conflict with the new
++        # calling convention (see #6494).
++        if ((args is not None and kwargs is None and request.kwargs) or
++                (kwargs is not None and args is None and request.args)):
++            try:
++                signature = inspect.signature(self.run)
++            except (TypeError, ValueError):
++                pass  # Let normal task argument validation handle this case.
++            else:
++                if args is not None:
++                    positional = [
++                        p for p in signature.parameters.values()
++                        if p.kind in (inspect.Parameter.POSITIONAL_ONLY,
++                                      inspect.Parameter.POSITIONAL_OR_KEYWORD)
++                    ]
++                    kwargs = dict(request.kwargs)
++                    for p in positional[:len(args)]:
++                        if p.kind == inspect.Parameter.POSITIONAL_OR_KEYWORD:
++                            kwargs.pop(p.name, None)
++                else:
++                    # An explicit keyword may replace an inherited positional
++                    # argument. Bind inherited values to names so *args and
++                    # positional-only parameters keep their original positions.
++                    try:
++                        bound = signature.bind_partial(*request.args)
++                    except TypeError:
++                        pass  # Let normal task argument validation handle this case.
++                    else:
++                        kwargs = dict(kwargs)
++                        for name in list(kwargs):
++                            if (name in bound.arguments and
++                                    signature.parameters[name].kind ==
++                                    inspect.Parameter.POSITIONAL_OR_KEYWORD):
++                                bound.arguments[name] = kwargs.pop(name)
++                        args, kwargs = bound.args, {**bound.kwargs, **kwargs}
++
+         is_eager = request.is_eager
+         S = self.signature_from_request(
+             request, args, kwargs,
+diff --git a/t/integration/tasks.py b/t/integration/tasks.py
+index 484186cf4ef..29dccbd81ee 100644
+--- a/t/integration/tasks.py
++++ b/t/integration/tasks.py
+@@ -289,6 +289,26 @@ def retry_unpickleable(self, foo, bar, *, retry_kwargs):
+     raise self.retry(exc=UnpickleableException(foo, bar), **retry_kwargs)
+ 
+ 
++@shared_task(bind=True, max_retries=1)
++def retry_with_args_after_kwargs(self, foo, bar, label=None):
++    if not self.request.retries:
++        raise self.retry(args=(foo + 1, bar + 1), countdown=0)
++    return {
++        'foo': foo, 'bar': bar, 'label': label,
++        'retries': self.request.retries, 'is_eager': self.request.is_eager,
++    }
++
++
++@shared_task(bind=True, max_retries=1)
++def retry_with_kwargs_after_args(self, foo, bar):
++    if not self.request.retries:
++        raise self.retry(kwargs={'foo': foo + 1}, countdown=0)
++    return {
++        'foo': foo, 'bar': bar,
++        'retries': self.request.retries, 'is_eager': self.request.is_eager,
++    }
++
++
+ @shared_task(bind=True, expires=120.0, max_retries=1)
+ def retry_once(self, *args, expires=None, max_retries=1, countdown=0.1):
+     """Task that fails and is retried. Returns the number of retries."""

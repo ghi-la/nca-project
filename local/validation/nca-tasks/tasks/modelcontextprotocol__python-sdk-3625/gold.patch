@@ -1,0 +1,178 @@
+diff --git a/docs/handlers/cancellation.md b/docs/handlers/cancellation.md
+new file mode 100644
+index 0000000000..2e20ccbf6d
+--- /dev/null
++++ b/docs/handlers/cancellation.md
+@@ -0,0 +1,55 @@
++# Cancellation
++
++A client can give up on a call: the user pressed stop, or a timeout ran out.
++
++When it does, the SDK **cancels your handler**. The `await` it is waiting on raises, the function unwinds, and nothing it returns is sent. Most handlers need to do nothing about that.
++
++Two kinds do: a handler with something to clean up, and a handler that is a plain `def`.
++
++## Clean up in an `async def` tool
++
++Put the cleanup in a `finally`:
++
++```python title="server.py" hl_lines="23 26-28"
++--8<-- "docs_src/cancellation/tutorial001.py"
++```
++
++* The `finally` runs however the tool ends: it returned, it raised, or it was cancelled.
++* Cleanup that has to `await` needs `shield=True`. In a cancelled handler every further `await` raises too, so without the shield `release_hold` would stop at its first line.
++* Nothing can cancel a shielded block, so give it a time limit. Here that is `5` seconds.
++
++!!! tip
++    Reach for `finally`, not `except`. The cancellation has to keep travelling up once your cleanup
++    is done, and a `finally` lets it.
++
++## Stop early in a plain `def` tool
++
++A plain `def` tool runs in a thread, and nothing can interrupt a thread from outside. The tool has to ask:
++
++```python title="server.py" hl_lines="22 25-26"
++--8<-- "docs_src/cancellation/tutorial002.py"
++```
++
++* `anyio.from_thread.check_cancelled()` does nothing while the call is live, and raises once it has been cancelled. Call it between units of work.
++* Cleanup goes in a `finally` here too. Nothing in a thread awaits, so it needs no shield.
++* A `def` tool that never asks runs to the end, and its result is thrown away.
++
++## Where it applies
++
++Prompt and resource functions are cancelled exactly like tools.
++
++It works the same over stdio and Streamable HTTP. With this SDK's `Client`, giving up means cancelling the task that awaits `call_tool`, or letting its `read_timeout_seconds` run out.
++
++!!! warning
++    Two Streamable HTTP options keep the news from your handler: `json_response=True` on a
++    `2026-07-28` connection, and `stateless_http=True` on a legacy one. There the handler runs to
++    the end whatever the client did.
++
++## Recap
++
++* When the client gives up on a call, the SDK cancels the handler: tool, prompt or resource.
++* `async def`: clean up in a `finally`, and put cleanup that awaits inside `anyio.move_on_after(seconds, shield=True)`.
++* Plain `def`: call `anyio.from_thread.check_cancelled()` between units of work, or the tool runs to the end. A plain `finally` cleans up.
++* `json_response=True` (modern connections) and `stateless_http=True` (legacy ones) switch cancellation off.
++
++Progress and cancellation are between a running tool and its *caller*. The lines it logs for *you*, the person operating the server, are a different channel: **[Logging](logging.md)**.
+diff --git a/docs/handlers/index.md b/docs/handlers/index.md
+index daf9fde19a..4e075a331f 100644
+--- a/docs/handlers/index.md
++++ b/docs/handlers/index.md
+@@ -22,6 +22,8 @@ What it can do while it runs:
+   **[Sampling and roots](sampling-and-roots.md)**, deprecated but still
+   served.
+ * Report **[Progress](progress.md)** on something slow.
++* Clean up, or stop early, when the client gives up on the call, with
++  **[Cancellation](cancellation.md)**.
+ * Write logs (to standard error, for whoever operates the server) with
+   **[Logging](logging.md)**.
+ * Tell subscribed clients that something changed with
+diff --git a/docs/handlers/progress.md b/docs/handlers/progress.md
+index d48b4c6ab1..a5a6c123d5 100644
+--- a/docs/handlers/progress.md
++++ b/docs/handlers/progress.md
+@@ -115,4 +115,4 @@ The callback receives `total=None`. A client can still show *activity* ("3 impor
+ * No callback on the call means `report_progress` does nothing. Report unconditionally.
+ * Omit `total` when you don't know it; the callback gets `None`.
+ 
+-Progress is what a running tool shows the *user*. The lines it logs for *you*, the person operating the server, are a different channel: **[Logging](logging.md)**.
++Progress is for a client that is still waiting. What your tool sees when the client stops waiting is **[Cancellation](cancellation.md)**.
+diff --git a/docs/servers/tools.md b/docs/servers/tools.md
+index f434389145..445700266e 100644
+--- a/docs/servers/tools.md
++++ b/docs/servers/tools.md
+@@ -136,7 +136,7 @@ You can mix and match: plain parameters next to model parameters, nested models,
+ 
+ If a tool does I/O (calls an API, reads a file, queries a database), declare it `async def` and `await` inside it. The SDK awaits it.
+ 
+-A plain `def` tool works too: the SDK runs it in a thread so it never blocks the server.
++A plain `def` tool works too: the SDK runs it in a thread so it never blocks the server. A long one can check whether the client is still waiting; see **[Cancellation](../handlers/cancellation.md)**.
+ 
+ There is nothing else to configure.
+ 
+diff --git a/docs_src/cancellation/__init__.py b/docs_src/cancellation/__init__.py
+new file mode 100644
+index 0000000000..e69de29bb2
+diff --git a/docs_src/cancellation/tutorial001.py b/docs_src/cancellation/tutorial001.py
+new file mode 100644
+index 0000000000..258d255d2f
+--- /dev/null
++++ b/docs_src/cancellation/tutorial001.py
+@@ -0,0 +1,28 @@
++import anyio
++
++from mcp.server import MCPServer
++
++mcp = MCPServer("Bookshop")
++
++holds: set[str] = set()
++
++
++async def take_payment(title: str) -> None:
++    await anyio.sleep(30)  # the customer is typing a card number
++
++
++async def release_hold(title: str) -> None:
++    await anyio.sleep(0.1)  # a round trip to the stock system
++    holds.discard(title)
++
++
++@mcp.tool()
++async def order_book(title: str) -> str:
++    """Hold a copy of a book while the customer pays for it."""
++    holds.add(title)
++    try:
++        await take_payment(title)
++        return f"Ordered {title!r}."
++    finally:
++        with anyio.move_on_after(5, shield=True):
++            await release_hold(title)
+diff --git a/docs_src/cancellation/tutorial002.py b/docs_src/cancellation/tutorial002.py
+new file mode 100644
+index 0000000000..4aedec982d
+--- /dev/null
++++ b/docs_src/cancellation/tutorial002.py
+@@ -0,0 +1,26 @@
++import time
++
++import anyio.from_thread
++
++from mcp.server import MCPServer
++
++mcp = MCPServer("Bookshop")
++
++offline: set[str] = set()
++
++
++def index_book(title: str) -> None:
++    time.sleep(1)  # slow work with nothing to await
++
++
++@mcp.tool()
++def rebuild_index(titles: list[str]) -> str:
++    """Take search offline and rebuild its index, one book at a time."""
++    offline.add("search")
++    try:
++        for title in titles:
++            anyio.from_thread.check_cancelled()
++            index_book(title)
++        return f"Indexed {len(titles)} books."
++    finally:
++        offline.discard("search")
+diff --git a/mkdocs.yml b/mkdocs.yml
+index a75053326f..5d8a2b02b3 100644
+--- a/mkdocs.yml
++++ b/mkdocs.yml
+@@ -40,6 +40,7 @@ nav:
+       - Multi-round-trip requests: handlers/multi-round-trip.md
+       - Sampling and roots: handlers/sampling-and-roots.md
+       - Progress: handlers/progress.md
++      - Cancellation: handlers/cancellation.md
+       - Logging: handlers/logging.md
+       - Subscriptions: handlers/subscriptions.md
+   - Running your server:

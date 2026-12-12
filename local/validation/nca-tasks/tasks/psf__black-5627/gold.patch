@@ -1,0 +1,98 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index daf1ba66ca7..ee94e0aa217 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -143,6 +143,7 @@
+ - Fix the unstable `string_processing` feature crashing on strings in lists, tuples and
+   sets when the line length is very small or the code is deeply nested, by not wrapping
+   them in parentheses when the wrapped line would still be too long (#5521)
++- Don't add or remove parens around long dict values unless they have delimiters (#5627)
+ - Correctly indent `# fmt: off` comments inside brackets, such as function calls, and
+   fix a crash when one comes right before a lone name, number or string (#5643)
+ - Remove redundant parentheses around a `yield` of a tuple, such as `(yield a, b)`
+diff --git a/src/black/brackets.py b/src/black/brackets.py
+index 5bdcf92f1d7..38f806cdf09 100644
+--- a/src/black/brackets.py
++++ b/src/black/brackets.py
+@@ -282,9 +282,9 @@ def is_split_before_delimiter(leaf: Leaf, previous: Leaf | None = None) -> Prior
+         return COMPARATOR_PRIORITY
+ 
+     if (
+-        leaf.type == token.STRING
++        leaf.type in {token.STRING, token.FSTRING_START, token.TSTRING_START}
+         and previous is not None
+-        and previous.type == token.STRING
++        and previous.type in {token.STRING, token.FSTRING_END, token.TSTRING_END}
+     ):
+         return STRING_PRIORITY
+ 
+diff --git a/src/black/linegen.py b/src/black/linegen.py
+index 46a564c2e2a..8b87ea6d230 100644
+--- a/src/black/linegen.py
++++ b/src/black/linegen.py
+@@ -276,23 +276,33 @@ def visit_stmt(
+     def visit_dictsetmaker(self, node: Node) -> Iterator[Line]:
+         if Preview.wrap_long_dict_values_in_parens in self.mode:
+             for i, child in enumerate(node.children):
+-                if i == 0:
++                if not child.prev_sibling or child.prev_sibling.type != token.COLON:
+                     continue
+-                if node.children[i - 1].type == token.COLON:
+-                    if (
+-                        child.type == syms.atom
+-                        and child.children[0].type in OPENING_BRACKETS
+-                        and not is_walrus_assignment(child)
++
++                if not is_walrus_assignment(child):
++                    maybe_make_parens_invisible_in_atom(
++                        child,
++                        parent=node,
++                        mode=self.mode,
++                        features=self.features,
++                        remove_brackets_around_comma=False,
++                    )
++
++                key = node.children[i - 2]
++                if max_delimiter_priority(child.children) > 0 or (
++                    # Allow parens around the value if otherwise the key would split
++                    key and max_delimiter_priority(key.children) > 0
++                ):
++                    while (
++                        child
++                        and len(child.children) == 3
++                        and is_lpar_token(child.children[0])
++                        and is_rpar_token(child.children[-1])
+                     ):
+-                        maybe_make_parens_invisible_in_atom(
+-                            child,
+-                            parent=node,
+-                            mode=self.mode,
+-                            features=self.features,
+-                            remove_brackets_around_comma=False,
+-                        )
+-                    else:
+-                        wrap_in_parentheses(node, child, visible=False, index=i)
++                        child = child.children[1]
++
++                    wrap_in_parentheses(node, child, visible=False, index=i)
++
+         yield from self.visit_default(node)
+ 
+     def visit_funcdef(self, node: Node) -> Iterator[Line]:
+diff --git a/src/black/lines.py b/src/black/lines.py
+index a5e85b31d38..b54d424c3cd 100644
+--- a/src/black/lines.py
++++ b/src/black/lines.py
+@@ -1473,7 +1473,11 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
+ 
+         if is_multiline_string(leaf):
+             if leaf.parent and (
+-                leaf.parent.type == syms.test
++                (
++                    leaf.parent.type in {syms.test, syms.dictsetmaker}
++                    if Preview.wrap_long_dict_values_in_parens in mode
++                    else leaf.parent.type == syms.test
++                )
+                 or (leaf.parent.parent and leaf.parent.parent.type == syms.dictsetmaker)
+             ):
+                 # Keep ternary and dictionary values parenthesized

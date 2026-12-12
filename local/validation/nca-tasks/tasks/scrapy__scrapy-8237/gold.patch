@@ -1,0 +1,308 @@
+diff --git a/docs/topics/scheduler.rst b/docs/topics/scheduler.rst
+index 0181f6f1188..75efed53813 100644
+--- a/docs/topics/scheduler.rst
++++ b/docs/topics/scheduler.rst
+@@ -37,8 +37,10 @@ Default scheduler
+ Priority queues
+ ===============
+ 
++.. autoclass:: scrapy.pqueues.PriorityQueueProtocol
++    :members: from_crawler, push, pop, close, changed, next_priority, state
++    :special-members: __len__
++
+ .. autoclass:: scrapy.pqueues.DownloaderAwarePriorityQueue
+-    :members: changed, state
+ 
+ .. autoclass:: scrapy.pqueues.ScrapyPriorityQueue
+-    :members: changed, state
+diff --git a/scrapy/core/scheduler.py b/scrapy/core/scheduler.py
+index 80e33894b0c..9ed5631eaf4 100644
+--- a/scrapy/core/scheduler.py
++++ b/scrapy/core/scheduler.py
+@@ -19,7 +19,7 @@
+     from scrapy.crawler import Crawler
+     from scrapy.dupefilters import BaseDupeFilter
+     from scrapy.http.request import Request
+-    from scrapy.pqueues import ScrapyPriorityQueue
++    from scrapy.pqueues import PriorityQueueProtocol
+     from scrapy.statscollectors import StatsCollector
+ 
+ 
+@@ -252,8 +252,8 @@ class Scheduler(BaseScheduler):
+         The file is generated whenever the job stops (cleanly) and is loaded
+         when resuming the job. If :setting:`JOBDIR_SYNC_EVERY` is set and the
+         priority queue implements
+-        :attr:`~scrapy.pqueues.ScrapyPriorityQueue.changed` and
+-        :meth:`~scrapy.pqueues.ScrapyPriorityQueue.state`, the file is also
++        :attr:`~scrapy.pqueues.PriorityQueueProtocol.changed` and
++        :meth:`~scrapy.pqueues.PriorityQueueProtocol.state`, the file is also
+         generated while the job runs.
+ 
+     -   Instantiates the configured :setting:`SCHEDULER_PRIORITY_QUEUE` with
+@@ -291,7 +291,7 @@ def __init__(
+         mqclass: type[BaseQueue] | None = None,
+         logunser: bool = False,
+         stats: StatsCollector | None = None,
+-        pqclass: type[ScrapyPriorityQueue] | None = None,
++        pqclass: type[PriorityQueueProtocol] | None = None,
+         crawler: Crawler | None = None,
+     ):
+         """Initialize the scheduler.
+@@ -332,7 +332,7 @@ def __init__(
+         """
+         self.df: BaseDupeFilter = dupefilter
+         self.dqdir: str | None = self._dqdir(jobdir)
+-        self.pqclass: type[ScrapyPriorityQueue] | None = pqclass
++        self.pqclass: type[PriorityQueueProtocol] | None = pqclass
+         self.dqclass: type[BaseQueue] | None = dqclass
+         self.mqclass: type[BaseQueue] | None = mqclass
+         self.logunser: bool = logunser
+@@ -368,8 +368,8 @@ def open(self, spider: Spider) -> Deferred[None] | None:
+         (3) return the result of the dupefilter's ``open`` method
+         """
+         self.spider: Spider = spider
+-        self.mqs: ScrapyPriorityQueue = self._mq()
+-        self.dqs: ScrapyPriorityQueue | None = self._dq() if self.dqdir else None
++        self.mqs: PriorityQueueProtocol = self._mq()
++        self.dqs: PriorityQueueProtocol | None = self._dq() if self.dqdir else None
+         self._dqs_changes = 0
+         self._sync_dqs_state()
+         return self.df.open()
+@@ -415,18 +415,21 @@ def enqueue_request(self, request: Request) -> bool:
+ 
+     def next_request(self) -> Request | None:
+         """
+-        Return a :class:`~scrapy.Request` object from the memory queue,
+-        falling back to the disk queue if the memory queue is empty.
+-        Return ``None`` if there are no more enqueued requests.
++        Return the :class:`~scrapy.Request` object with the highest
++        :attr:`~scrapy.Request.priority` from the memory and disk queues,
++        preferring the memory queue on a tie. Return ``None`` if there are no
++        more enqueued requests.
+ 
+         Increment the appropriate stats, such as: :stat:`scheduler/dequeued`,
+         :stat:`scheduler/dequeued/disk`, :stat:`scheduler/dequeued/memory`.
+         """
+-        request: Request | None = self.mqs.pop()
++        request: Request | None = None
+         assert self.stats is not None
+-        if request is not None:
+-            self.stats.inc_value("scheduler/dequeued/memory")
+-        else:
++        if not self._dqs_first():
++            request = self.mqs.pop()
++            if request is not None:
++                self.stats.inc_value("scheduler/dequeued/memory")
++        if request is None:
+             request = self._dqpop()
+             if request is not None:
+                 self.stats.inc_value("scheduler/dequeued/disk")
+@@ -469,6 +472,16 @@ def _dqpush(self, request: Request) -> bool:
+     def _mqpush(self, request: Request) -> None:
+         self.mqs.push(request)
+ 
++    def _dqs_first(self) -> bool:
++        # Priority queues without next_priority() pop memory requests first.
++        if self.dqs is None or not hasattr(self.mqs, "next_priority"):
++            return False
++        mqs_priority = self.mqs.next_priority()
++        if mqs_priority is None:
++            return False
++        dqs_priority = self.dqs.next_priority()
++        return dqs_priority is not None and dqs_priority < mqs_priority
++
+     def _dqpop(self) -> Request | None:
+         if self.dqs is None:
+             return None
+@@ -489,7 +502,7 @@ def _sync_dqs_state(self) -> None:
+             assert isinstance(self.dqdir, str)
+             self._write_dqs_state(self.dqdir, self.dqs.state())
+ 
+-    def _mq(self) -> ScrapyPriorityQueue:
++    def _mq(self) -> PriorityQueueProtocol:
+         """Create a new priority queue instance, with in-memory storage"""
+         assert self.crawler
+         assert self.pqclass
+@@ -501,7 +514,7 @@ def _mq(self) -> ScrapyPriorityQueue:
+             start_queue_cls=self._smqclass,
+         )
+ 
+-    def _dq(self) -> ScrapyPriorityQueue:
++    def _dq(self) -> PriorityQueueProtocol:
+         """Create a new priority queue instance, with disk storage"""
+         assert self.crawler
+         assert self.dqdir
+diff --git a/scrapy/pqueues.py b/scrapy/pqueues.py
+index 5771d9ce1e4..7e7ceac899f 100644
+--- a/scrapy/pqueues.py
++++ b/scrapy/pqueues.py
+@@ -4,7 +4,7 @@
+ import logging
+ from contextlib import suppress
+ from pathlib import Path
+-from typing import TYPE_CHECKING, Protocol, Self, cast
++from typing import TYPE_CHECKING, Any, Protocol, Self, cast
+ 
+ from scrapy.utils.misc import build_from_crawler
+ 
+@@ -48,30 +48,73 @@ def close(self) -> None: ...
+     def __len__(self) -> int: ...
+ 
+ 
+-class ScrapyPriorityQueue:
+-    """A priority queue implemented using multiple internal queues (typically,
+-    FIFO queues). It uses one internal queue for each priority value. The
+-    internal queue must implement the following methods:
++class PriorityQueueProtocol(Protocol):
++    """Interface of :setting:`SCHEDULER_PRIORITY_QUEUE` classes.
++
++    :attr:`changed`, :meth:`next_priority` and :meth:`state` are optional.
++    """
++
++    @classmethod
++    def from_crawler(
++        cls,
++        crawler: Crawler,
++        downstream_queue_cls: type[QueueProtocol],
++        key: str,
++        startprios: Any = (),
++        *,
++        start_queue_cls: type[QueueProtocol] | None = None,
++    ) -> Self:
++        """Return a priority queue that stores requests in instances of
++        *downstream_queue_cls*, or of *start_queue_cls* for :ref:`start
++        requests <start-requests>` if it is not ``None``.
++
++        *key* is the directory where the queue persists its requests, or an
++        empty string for an in-memory queue. *startprios* is what
++        :meth:`close` returned the last time the job stopped.
++        """
++
++    def push(self, request: Request) -> None:
++        """Store *request*."""
++
++    def pop(self) -> Request | None:
++        """Remove and return the next request, or return ``None`` if the queue
++        is empty.
++        """
++
++    def close(self) -> Any:
++        """Close the queue and return a JSON-serializable state to pass as
++        *startprios* to :meth:`from_crawler` when resuming the job.
++        """
++
++    def __len__(self) -> int:
++        """Return the number of stored requests."""
+ 
+-        * push(obj)
+-        * pop()
+-        * close()
+-        * __len__()
++    changed: bool
++    """Whether the return value of :meth:`state` changed since this
++    attribute was last set to ``False``.
+ 
+-    Optionally, the queue could provide a ``peek`` method, that should return
+-    the next object to be returned by ``pop``, but without removing it from the
+-    queue.
++    With :setting:`JOBDIR_SYNC_EVERY`, the scheduler persists the state while
++    the job runs, and resets this attribute after persisting it.
++    """
++
++    def next_priority(self) -> int | None:
++        """Return the priority of the request that :meth:`pop` would return
++        next, or ``None`` if the queue is empty.
+ 
+-    ``__init__`` method of ScrapyPriorityQueue receives a downstream_queue_cls
+-    argument, which is a class used to instantiate a new (internal) queue when
+-    a new priority is allocated.
++        The scheduler pops requests from whichever of its memory and disk
++        queues returns the lowest value, or from its memory queue on a tie, so
++        any scale works as long as lower values pop first. Without this
++        method, the scheduler pops memory requests first.
++        """
+ 
+-    Only integer priorities should be used. Lower numbers are higher
+-    priorities.
++    def state(self) -> Any:
++        """Return the same as :meth:`close`, without closing the queue."""
+ 
+-    startprios is a sequence of priorities to start with. If the queue was
+-    previously closed leaving some priority buckets non-empty, those priorities
+-    should be passed in startprios.
++
++class ScrapyPriorityQueue:
++    """Priority queue that pops requests from highest to lowest
++    :attr:`~scrapy.Request.priority`, in :ref:`request order <request-order>`
++    within a priority.
+ 
+     Disk persistence
+     ================
+@@ -132,10 +175,6 @@ def __init__(
+         self._start_queues: dict[int, QueueProtocol] = {}
+         self.curprio: int | None = None
+         self.changed: bool = False
+-        """Whether the return value of :meth:`state` changed since this
+-        attribute was last set to ``False``.
+-
+-        The scheduler resets it after persisting that state."""
+         self.init_prios(startprios)
+ 
+     def init_prios(self, startprios: Iterable[int]) -> None:
+@@ -157,7 +196,7 @@ def init_prios(self, startprios: Iterable[int]) -> None:
+                     q.close()
+                     self.changed = True
+ 
+-        self.curprio = min(startprios)
++        self._update_curprio()
+ 
+     def qfactory(self, key: int) -> QueueProtocol:
+         return build_from_crawler(
+@@ -206,8 +245,7 @@ def pop(self) -> Request | None:
+                     del self.queues[self.curprio]
+                     q.close()
+                     self.changed = True
+-                    if not self._start_queues:
+-                        self._update_curprio()
++                    self._update_curprio()
+                 return m
+             if self._start_queues:
+                 try:
+@@ -251,10 +289,10 @@ def peek(self) -> Request | None:
+         # Protocols can't declare optional members
+         return cast("Request", queue.peek())  # type: ignore[attr-defined]
+ 
+-    def state(self) -> list[int]:
+-        """Return what to pass as *startprios* to resume this queue later.
++    def next_priority(self) -> int | None:
++        return self.curprio
+ 
+-        Same as the return value of :meth:`close`, without closing."""
++    def state(self) -> list[int]:
+         return sorted(self.queues.keys() | self._start_queues.keys())
+ 
+     def close(self) -> list[int]:
+@@ -371,7 +409,6 @@ def __init__(
+         self.pqueues: dict[str, ScrapyPriorityQueue] = {}  # slot -> priority queue
+         self._last_selected_slot: str | None = None
+         self.changed: bool = False
+-        """See :attr:`ScrapyPriorityQueue.changed`."""
+         if slot_startprios:
+             for slot, startprios in slot_startprios.items():
+                 self.pqueues[slot] = self.pqfactory(slot, startprios)
+@@ -464,8 +501,14 @@ def peek(self) -> Request | None:
+         queue = self.pqueues[slot]
+         return queue.peek()
+ 
++    def next_priority(self) -> int | None:
++        if not self.pqueues:
++            return None
++        stats = self._downloader_interface.stats(self.pqueues)
++        slot = self._next_slot(stats, update_state=False)
++        return self.pqueues[slot].next_priority()
++
+     def state(self) -> dict[str, list[int]]:
+-        """See :meth:`ScrapyPriorityQueue.state`."""
+         return {slot: queue.state() for slot, queue in self.pqueues.items()}
+ 
+     def close(self) -> dict[str, list[int]]:

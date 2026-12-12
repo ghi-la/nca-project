@@ -1,0 +1,81 @@
+diff --git a/scrapy/core/spidermw.py b/scrapy/core/spidermw.py
+index 4d82c9265ee..d910ec59826 100644
+--- a/scrapy/core/spidermw.py
++++ b/scrapy/core/spidermw.py
+@@ -155,7 +155,13 @@ def _process_spider_exception(
+         # offering it to those middlewares again.
+         with suppress(AttributeError):
+             exception._spidermw_unhandled = True  # type: ignore[attr-defined]
+-        raise exception
++        # The traceback of the exception includes this frame, so this local
++        # variable would keep them in a reference cycle, and with them the
++        # response.
++        try:
++            raise exception
++        finally:
++            del exception
+ 
+     def _process_spider_output(
+         self,
+diff --git a/scrapy/http/response/text.py b/scrapy/http/response/text.py
+index 41123980061..1a0b5c31775 100644
+--- a/scrapy/http/response/text.py
++++ b/scrapy/http/response/text.py
+@@ -8,6 +8,7 @@
+ from __future__ import annotations
+ 
+ import json
++import weakref
+ from contextlib import suppress
+ from typing import TYPE_CHECKING, Any, cast
+ from urllib.parse import urljoin
+@@ -170,7 +171,11 @@ def selector(self) -> Selector:
+             # circular import
+             from scrapy.selector import Selector  # noqa: PLC0415
+ 
+-            self._cached_selector = Selector(self)
++            selector = Selector(self)
++            # The weak reference lets the response be freed as soon as nothing
++            # else refers to it.
++            selector._response = weakref.ref(self)
++            self._cached_selector = selector
+         return self._cached_selector
+ 
+     def jmespath(self, query: str, **kwargs: Any) -> SelectorList:
+diff --git a/scrapy/selector/unified.py b/scrapy/selector/unified.py
+index 69344814b20..d351ca84ee6 100644
+--- a/scrapy/selector/unified.py
++++ b/scrapy/selector/unified.py
+@@ -1,5 +1,6 @@
+ from __future__ import annotations
+ 
++import weakref
+ from typing import Any, Literal
+ 
+ from parsel import Selector as _ParselSelector
+@@ -71,7 +72,7 @@ class Selector(_ParselSelector, object_ref):
+        supported.
+     """
+ 
+-    __slots__ = ["response"]
++    __slots__ = ["_response"]
+     selectorlist_cls = SelectorList
+ 
+     def __init__(
+@@ -117,9 +118,15 @@ def __init__(
+                 text = response.text
+             kwargs.setdefault("base_url", get_base_url(response))
+ 
+-        self.response = response
++        self._response: TextResponse | weakref.ref[TextResponse] | None = response
+ 
+         if root is not _NOT_SET:
+             kwargs["root"] = root
+ 
+         super().__init__(text=text, type=type, **kwargs)
++
++    @property
++    def response(self) -> TextResponse | None:
++        if isinstance(self._response, weakref.ref):
++            return self._response()
++        return self._response

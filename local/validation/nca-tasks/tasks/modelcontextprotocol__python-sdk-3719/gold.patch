@@ -1,0 +1,74 @@
+diff --git a/docs/advanced/skills.md b/docs/advanced/skills.md
+index 56f95cfa40..18d3ae7825 100644
+--- a/docs/advanced/skills.md
++++ b/docs/advanced/skills.md
+@@ -35,7 +35,8 @@ There are three moves here:
+ * `Skill(uri=..., frontmatter=..., resources=[...])` is one entry. It has the same shape whether it
+   comes back from `skills/list` or `skills/get`. `resources` is the skill's complete file
+   manifest — every file, `SKILL.md` included, each with a `sha256:...` digest and byte size — or
+-  the string `"dynamic"` for content generated on demand.
++  the string `"dynamic"` for content generated on demand. An optional `_meta` dict rides along
++  unchanged on both methods.
+ * `list_skills` and `get_skill` are plain async callables, invoked once per request. `get_skill`
+   **must** answer for a skill even if your `list_skills` left it out — SEP-2640 requires a server
+   to answer by URI for every skill it serves, listed or not.
+@@ -117,7 +118,8 @@ setting.
+ 
+ ## Protocol version and caching
+ 
+-In protocol version `2026-07-28` and later, `skills/list` and `skills/get` results carry the base
++In protocol version `2026-07-28` and later, `skills/list`, `skills/get`, and
++`resources/directory/read` results carry the base
+ protocol's caching fields, [`ttlMs` and `cacheScope`](https://github.com/modelcontextprotocol/modelcontextprotocol/pull/2549) —
+ the same freshness hint `tools/list`, `resources/list`, and `resources/read` carry. `Skills` fills
+ `cacheScope` with `"private"` when your handler leaves it unset, and omits both fields entirely on an
+diff --git a/src/mcp/server/skills.py b/src/mcp/server/skills.py
+index 0c0fac05c4..36eee9fa5c 100644
+--- a/src/mcp/server/skills.py
++++ b/src/mcp/server/skills.py
+@@ -139,7 +139,7 @@ async def _handle_read_directory(
+             validate_directory_result(params.uri, result)
+         except ValueError:
+             raise MCPError(code=INTERNAL_ERROR, message="Handler returned an invalid result") from None
+-        return result
++        return _finalize_cacheable(result, ctx.protocol_version)
+ 
+ 
+ def _require_skill_md_uri(uri: str) -> None:
+@@ -159,7 +159,7 @@ def _require_directory_uri(uri: str) -> None:
+ def _finalize_cacheable(result: CacheableResult, protocol_version: str) -> HandlerResult:
+     """Gate SEP-2549's `ttlMs`/`cacheScope` to protocol version 2026-07-28+.
+ 
+-    `skills/list` and `skills/get` are extension methods, so — unlike a core spec
++    `skills/list`, `skills/get` and `resources/directory/read` are extension methods, so — unlike a core spec
+     method — the runner's per-version surface sieve never runs on their results;
+     nothing else strips these fields for a legacy connection. `CacheableResult`
+     defaults to `cache_scope="private"`, keeping user-specific entries out of shared caches.
+diff --git a/src/mcp/shared/skills.py b/src/mcp/shared/skills.py
+index eb6dbe51ca..0a0d1f1f85 100644
+--- a/src/mcp/shared/skills.py
++++ b/src/mcp/shared/skills.py
+@@ -104,6 +104,8 @@ class Skill(_SkillModel):
+     """Resource URI of the skill's `SKILL.md`."""
+     frontmatter: Frontmatter
+     resources: SkillResources
++    meta: dict[str, Any] | None = Field(alias="_meta", default=None)
++    """Opaque `_meta` the server attaches to this entry."""
+ 
+     @model_validator(mode="after")
+     def _check_conformance(self) -> Skill:
+@@ -191,8 +193,12 @@ class ReadDirectoryParams(PaginatedRequestParams):
+     """URI of the directory resource whose direct children are listed."""
+ 
+ 
+-class ReadDirectoryResult(PaginatedResult):
+-    """Result of `resources/directory/read`."""
++class ReadDirectoryResult(PaginatedResult, CacheableResult):
++    """Result of `resources/directory/read`.
++
++    Like `ListSkillsResult`, this carries SEP-2549's `ttl_ms`/`cache_scope`, which
++    `mcp.server.skills` strips for a pre-2026-07-28 connection.
++    """
+ 
+     resources: list[Resource]
+ 

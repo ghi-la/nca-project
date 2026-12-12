@@ -1,0 +1,24 @@
+# Same environment as repo_specs.yaml, plus a time limit per test (pytest-timeout).
+#
+# Only for tasks whose tests hang forever without the fix instead of failing: scrapy-8327 and
+# scrapy-8435. With repo_specs.yaml they end as rejected_run. 60 s is far above a normal test
+# of these files (about 1 s each), so only a real hang is counted as a failure.
+#
+# -n 1 --timeout-method=thread: the hung test runs in a pytest-xdist worker, which is killed and
+# replaced. With the default method the worker survives but its Twisted reactor is stopped, and
+# every later test that needs it fails too (scrapy-8435: 77 failures instead of 11).
+#
+#   python validate_tasks.py --specs repo_specs_timeout.yaml --force \
+#       --ids scrapy__scrapy-8327 scrapy__scrapy-8435
+#
+# Kept in its own file because the task version is a hash of the spec: adding the option to
+# repo_specs.yaml would give every scrapy task a new version the next time it is validated.
+
+scrapy/scrapy:
+  python: "3.12"
+  install:
+    - >-
+      uv pip install --system --exclude-newer {exclude_newer} -e .
+      attrs coverage pexpect psutil pyftpdlib pygments pytest pytest-rerunfailures
+      pytest-timeout pytest-xdist sybil pytest-twisted Pillow "Twisted[http2]" brotli zstandard
+  test_cmd: pytest -rA --color=no -p no:cacheprovider --continue-on-collection-errors -n 1 --timeout=60 --timeout-method=thread

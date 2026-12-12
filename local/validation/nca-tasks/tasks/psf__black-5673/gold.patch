@@ -1,0 +1,70 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 3a6e22fd972..8c51c9c23a1 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -129,6 +129,8 @@
+   fix a crash when one comes right before a lone name, number or string (#5643)
+ - Remove redundant parentheses around a `yield` of a tuple, such as `(yield a, b)`
+   (#5646)
++- Add parentheses around one-item sequence patterns in `case` statements, such as
++  `case x,:` (#5673)
+ 
+ ### Configuration
+ 
+diff --git a/docs/the_black_code_style/future_style.md b/docs/the_black_code_style/future_style.md
+index 7d8fef4f319..f937ad056a4 100644
+--- a/docs/the_black_code_style/future_style.md
++++ b/docs/the_black_code_style/future_style.md
+@@ -97,6 +97,8 @@ Currently, the following features are included in the preview style:
+ - `end_fmt_off_at_closing_bracket`: Correctly indent `# fmt: off` comments inside
+   brackets, such as function calls, and fix a crash when one comes right before a lone
+   name, number or string.
++- `parenthesize_one_item_sequence_patterns`: Add parentheses around one-item sequence
++  patterns in `case` statements, such as `case x,:`.
+ 
+ (labels/remove-redundant-top-level-parentheses)=
+ 
+diff --git a/src/black/linegen.py b/src/black/linegen.py
+index 5461ab77b6d..7affa80803e 100644
+--- a/src/black/linegen.py
++++ b/src/black/linegen.py
+@@ -2567,7 +2567,12 @@ def normalize_invisible_parens(
+                     child, parent=node, mode=mode, features=features
+                 ):
+                     wrap_in_parentheses(node, child, visible=False, index=index)
+-            elif is_one_tuple(child):
++            elif is_one_tuple(child) or (
++                Preview.parenthesize_one_item_sequence_patterns in mode
++                and child.type == syms.patterns
++                and len(child.children) == 2
++                and child.children[1].type == token.COMMA
++            ):
+                 wrap_in_parentheses(node, child, visible=True, index=index)
+             elif node.type == syms.import_from:
+                 _normalize_import_from(node, child, index)
+diff --git a/src/black/mode.py b/src/black/mode.py
+index f2b64c3fa14..4f1be8f29e8 100644
+--- a/src/black/mode.py
++++ b/src/black/mode.py
+@@ -288,6 +288,7 @@ class Preview(Enum):
+     remove_redundant_comparison_parentheses = auto()
+     remove_redundant_top_level_parentheses = auto()
+     end_fmt_off_at_closing_bracket = auto()
++    parenthesize_one_item_sequence_patterns = auto()
+ 
+ 
+ UNSTABLE_FEATURES: set[Preview] = {
+diff --git a/src/black/resources/black.schema.json b/src/black/resources/black.schema.json
+index a2ca4a56903..378e252e7c9 100644
+--- a/src/black/resources/black.schema.json
++++ b/src/black/resources/black.schema.json
+@@ -110,7 +110,8 @@
+           "split_implicit_string_concatenations_at_newlines",
+           "remove_redundant_comparison_parentheses",
+           "remove_redundant_top_level_parentheses",
+-          "end_fmt_off_at_closing_bracket"
++          "end_fmt_off_at_closing_bracket",
++          "parenthesize_one_item_sequence_patterns"
+         ]
+       },
+       "description": "Enable specific features included in the `--unstable` style. Requires `--preview`. No compatibility guarantees are provided on the behavior or existence of any unstable features."

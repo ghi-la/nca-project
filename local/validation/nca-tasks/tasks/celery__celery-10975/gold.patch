@@ -1,0 +1,297 @@
+diff --git a/celery/app/amqp.py b/celery/app/amqp.py
+index 9630271ec80..a2c9764183a 100644
+--- a/celery/app/amqp.py
++++ b/celery/app/amqp.py
+@@ -2,14 +2,17 @@
+ import numbers
+ from collections import namedtuple
+ from collections.abc import Mapping
++from contextvars import ContextVar
+ from weakref import WeakValueDictionary
+ 
+ from kombu import Connection, Consumer, Exchange, Producer, Queue, pools
+ from kombu.common import Broadcast
+-from kombu.utils.functional import maybe_list
++from kombu.exceptions import OperationalError
++from kombu.utils.functional import maybe_list, retry_over_time
+ from kombu.utils.objects import cached_property
+ 
+ from celery import signals
++from celery.utils.log import get_logger
+ from celery.utils.nodenames import anon_nodename
+ from celery.utils.saferepr import saferepr
+ from celery.utils.text import indent as textindent
+@@ -17,6 +20,12 @@
+ 
+ from . import routes as _routes
+ 
++logger = get_logger(__name__)
++
++# Default cap for worker callback publishes when the policy leaves max_retries
++# unset (None would retry forever in apply_async() on the client).
++_CALLBACK_PUBLISH_MAX_RETRIES = 3
++
+ __all__ = ('AMQP', 'Queues', 'task_message')
+ 
+ #: earliest date supported by time.mktime.
+@@ -31,6 +40,31 @@
+ task_message = namedtuple('task_message',
+                           ('headers', 'properties', 'body', 'sent_event'))
+ 
++# Set while AMQP._retry_publish sends a callback, so that each of its
++# messages is retried on its own, waiting as its retry policy says.
++_callback_publish_retry = ContextVar('_callback_publish_retry', default=False)
++
++
++def _publish_retry_errors(retry_policy, connection):
++    retry_errors = retry_policy.get('retry_errors') or ()
++    if retry_errors and not isinstance(retry_errors, tuple):
++        retry_errors = tuple(retry_errors)
++    return (
++        OperationalError,
++        *connection.recoverable_connection_errors,
++        *retry_errors,
++    )
++
++
++def _callback_publish_max_retries(retry_policy, default_policy):
++    max_retries = retry_policy.get('max_retries', _CALLBACK_PUBLISH_MAX_RETRIES)
++    if max_retries is not None:
++        return max_retries
++    capped = default_policy.get('max_retries', _CALLBACK_PUBLISH_MAX_RETRIES)
++    if capped is None:
++        capped = _CALLBACK_PUBLISH_MAX_RETRIES
++    return capped
++
+ 
+ def utf8dict(d, encoding='utf-8'):
+     return {k.decode(encoding) if isinstance(k, bytes) else k: v
+@@ -262,6 +296,16 @@ def __init__(self, app):
+         }
+         self.app._conf.bind_to(self._handle_conf_update)
+ 
++    def _retry_publish(self, publish, *args, **kwargs):
++        """Publish a callback, waiting between its publish retries."""
++        if self.app.conf.task_always_eager:
++            return publish(*args, **kwargs)
++        token = _callback_publish_retry.set(True)
++        try:
++            return publish(*args, **kwargs)
++        finally:
++            _callback_publish_retry.reset(token)
++
+     @cached_property
+     def create_task_message(self):
+         return self.task_protocols[self.app.conf.task_protocol]
+@@ -563,8 +607,7 @@ def send_task_message(producer, name, message,
+                 declare=declare, headers=headers2,
+                 properties=properties, retry_policy=_rp,
+             )
+-            ret = producer.publish(
+-                body,
++            publish_kwargs = dict(
+                 exchange=exchange,
+                 routing_key=routing_key,
+                 serializer=serializer or default_serializer,
+@@ -575,6 +618,47 @@ def send_task_message(producer, name, message,
+                 timeout=timeout, confirm_timeout=confirm_timeout,
+                 **properties
+             )
++            if retry and _callback_publish_retry.get():
++                # The parent task already ran, so retry only this message,
++                # waiting as the policy says and reconnecting when needed.
++                max_retries = _callback_publish_max_retries(_rp, default_policy)
++                conn = producer.connection
++
++                def on_publish_retry(exc, intervals, retries):
++                    if retries == 0 and _rp.get('max_retries') is None:
++                        logger.warning(
++                            'Unbounded max_retries for worker callback %r; '
++                            'using %s retries instead.', name, max_retries,
++                        )
++                    producer.revive(conn)
++                    wait = next(intervals)
++                    logger.warning(
++                        'Retrying refused callback publish for %r '
++                        '(%s/%s, waiting %ss): %r',
++                        name, retries + 1, max_retries, wait, exc,
++                    )
++                    return wait
++
++                try:
++                    ret = retry_over_time(
++                        producer.publish,
++                        _publish_retry_errors(_rp, conn),
++                        args=(body,),
++                        kwargs=dict(publish_kwargs, retry=False),
++                        errback=on_publish_retry,
++                        max_retries=max_retries,
++                        interval_start=_rp.get('interval_start', 0),
++                        interval_step=_rp.get('interval_step', 0.2),
++                        interval_max=_rp.get('interval_max', 1),
++                    )
++                except Exception as exc:
++                    logger.warning(
++                        'Giving up refused callback publish for %r: %r',
++                        name, exc,
++                    )
++                    raise
++            else:
++                ret = producer.publish(body, **publish_kwargs)
+             send_after_publish(
+                 sender=name, body=body, headers=headers2,
+                 exchange=exchange, routing_key=routing_key,
+diff --git a/celery/app/builtins.py b/celery/app/builtins.py
+index 1c836c6bc59..144df0b8740 100644
+--- a/celery/app/builtins.py
++++ b/celery/app/builtins.py
+@@ -98,7 +98,7 @@ def unlock_chord(self, group_id, callback, interval=None,
+             app.backend.chord_error_from_stack(callback=callback, exc=chord_error)
+         else:
+             try:
+-                callback.delay(ret)
++                app.amqp._retry_publish(callback.delay, ret)
+             except Exception as exc:  # pylint: disable=broad-except
+                 logger.exception('Chord %r raised: %r', group_id, exc)
+                 chord_error = _create_chord_error_with_cause(message=f'Callback error: {exc!r}', original_exc=exc)
+diff --git a/celery/app/trace.py b/celery/app/trace.py
+index 3a0f07afb37..7d58a202abe 100644
+--- a/celery/app/trace.py
++++ b/celery/app/trace.py
+@@ -11,7 +11,7 @@
+ from warnings import warn
+ 
+ from billiard.einfo import ExceptionInfo, ExceptionWithTraceback
+-from kombu.exceptions import EncodeError
++from kombu.exceptions import EncodeError, OperationalError
+ from kombu.serialization import loads as loads_message
+ from kombu.serialization import prepare_accept_content
+ from kombu.utils.encoding import safe_repr, safe_str
+@@ -447,27 +447,27 @@ def _dispatch_callbacks_and_chain(
+                     else:
+                         sigs.append(sig)
+                 for group_ in groups:
+-                    group_.apply_async(
+-                        (retval,),
++                    app.amqp._retry_publish(
++                        group_.apply_async, (retval,),
+                         parent_id=parent_id, root_id=root_id,
+                         priority=priority,
+                     )
+                 if sigs:
+-                    group(sigs, app=app).apply_async(
+-                        (retval,),
++                    app.amqp._retry_publish(
++                        group(sigs, app=app).apply_async, (retval,),
+                         parent_id=parent_id, root_id=root_id,
+                         priority=priority,
+                     )
+             else:
+-                signature(callbacks[0], app=app).apply_async(
+-                    (retval,),
++                app.amqp._retry_publish(
++                    signature(callbacks[0], app=app).apply_async, (retval,),
+                     parent_id=parent_id, root_id=root_id,
+                     priority=priority,
+                 )
+         if chain:
+             _chsig = signature(chain[-1], app=app)
+-            _chsig.apply_async(
+-                (retval,), chain=chain[:-1],
++            app.amqp._retry_publish(
++                _chsig.apply_async, (retval,), chain=chain[:-1],
+                 parent_id=parent_id, root_id=root_id,
+                 priority=priority,
+             )
+@@ -608,6 +608,7 @@ def trace_task(uuid, args, kwargs, request=None):
+                 except BaseException:
+                     raise
+                 else:
++                    callbacks_sent = False
+                     try:
+                         # callback tasks must be applied before the result is
+                         # stored, so that result.children is populated.
+@@ -622,10 +623,13 @@ def trace_task(uuid, args, kwargs, request=None):
+                             parent_id=uuid, root_id=root_id,
+                             priority=task_priority,
+                         )
++                        callbacks_sent = True
+                         task.backend.mark_as_done(
+                             uuid, retval, task_request, publish_result,
+                         )
+-                    except EncodeError as exc:
++                    except (EncodeError, OperationalError) as exc:
++                        if callbacks_sent and isinstance(exc, OperationalError):
++                            raise
+                         I, R, state, retval = on_error(task_request, exc)
+                         # MEMORY LEAK FIX: Clear traceback frames to prevent memory retention (Issue #8882)
+                         traceback_clear(exc)
+diff --git a/celery/backends/base.py b/celery/backends/base.py
+index b1b98a8ea54..4466bc81ed1 100644
+--- a/celery/backends/base.py
++++ b/celery/backends/base.py
+@@ -1483,7 +1483,7 @@ def on_chord_part_return(self, request, state, result, **kwargs):
+                 self.chord_error_from_stack(callback=callback, exc=chord_error)
+             else:
+                 try:
+-                    callback.delay(ret)
++                    app.amqp._retry_publish(callback.delay, ret)
+                 except Exception as exc:  # pylint: disable=broad-except
+                     logger.exception('Chord %r raised: %r', gid, exc)
+                     chord_error = _create_chord_error_with_cause(
+diff --git a/celery/backends/gcs.py b/celery/backends/gcs.py
+index 2a6eb4f9552..9074ceaef68 100644
+--- a/celery/backends/gcs.py
++++ b/celery/backends/gcs.py
+@@ -302,7 +302,7 @@ def on_chord_part_return(self, request, state, result, **kwargs):
+                 self.chord_error_from_stack(callback, chord_error)
+             else:
+                 try:
+-                    callback.delay(ret)
++                    app.amqp._retry_publish(callback.delay, ret)
+                 except Exception as exc:  # pylint: disable=broad-except
+                     logger.exception('Chord %r raised: %r', gid, exc)
+                     self.chord_error_from_stack(
+diff --git a/celery/backends/redis.py b/celery/backends/redis.py
+index d9904ba3648..d5011fe75f4 100644
+--- a/celery/backends/redis.py
++++ b/celery/backends/redis.py
+@@ -889,7 +889,7 @@ def on_chord_part_return(self, request, state, result,
+                             resl, = pipeline.execute()
+                         resl = [unpack(tup, decode) for tup in resl]
+                     try:
+-                        callback.delay(resl)
++                        app.amqp._retry_publish(callback.delay, resl)
+                     except Exception as exc:  # pylint: disable=broad-except
+                         logger.exception(
+                             'Chord callback for %r raised: %r', request.group, exc)
+diff --git a/docs/userguide/calling.rst b/docs/userguide/calling.rst
+index 03f6e702ed3..12fe7fd7609 100644
+--- a/docs/userguide/calling.rst
++++ b/docs/userguide/calling.rst
+@@ -372,6 +372,25 @@ Celery will automatically retry sending messages in the event of connection
+ failure, and retry behavior can be configured -- like how often to retry, or a maximum
+ number of retries -- or disabled all together.
+ 
++Workers also wait between retries when a broker refuses a link, chain step,
++or chord-body publish. Each refused message is retried on its own using
++:setting:`task_publish_retry` and :setting:`task_publish_retry_policy`, or the
++``retry`` / ``retry_policy`` options on that callback signature. The worker
++repeats the publication rather than the parent task's body, and the pool slot
++(or the whole solo worker) stays busy until the policy gives up or the broker
++accepts the message. With the default policy, retries stop after about 0.6 s.
++Once the policy is exhausted, the task fails through the normal failure and
++errback handling (including for :meth:`~celery.app.task.Task.apply`).
++
++.. versionchanged:: 5.7
++
++    Refused callback publishes are retried per message with the callback's own
++    ``retry`` / ``retry_policy`` options. An unbounded ``max_retries`` policy
++    uses the application's finite retry limit, or three retries if that limit
++    is also unbounded. Exhaustion uses the normal failure path instead of
++    emitting :signal:`task_internal_error`; :meth:`~celery.app.task.Task.apply`
++    returns a :state:`FAILURE` result instead of raising the publish error.
++
+ To disable retry you can set the ``retry`` execution option to :const:`False`:
+ 
+ .. code-block:: python

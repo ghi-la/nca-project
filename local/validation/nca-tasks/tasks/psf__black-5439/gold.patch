@@ -1,0 +1,72 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 54cdb6b34a6..1f6fec9d53c 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -88,6 +88,8 @@
+ 
+ ### Preview style
+ 
++- Add missing blank lines after classes whose last method has an ellipsis body (#5439)
++
+ <!-- Changes that affect Black's preview style -->
+ 
+ - Split only the brackets holding a magic trailing comma when more trailers follow them,
+diff --git a/docs/the_black_code_style/future_style.md b/docs/the_black_code_style/future_style.md
+index 0cfe81bb893..92fe066d53c 100644
+--- a/docs/the_black_code_style/future_style.md
++++ b/docs/the_black_code_style/future_style.md
+@@ -13,6 +13,8 @@ experimental, feedback and issue reports are highly encouraged!
+ 
+ Currently, the following features are included in the preview style:
+ 
++- `blank_line_after_stub_method`: Add the usual blank lines after a class whose last
++  method has an ellipsis body, while keeping consecutive stub methods together.
+ - `normalize_tstring_prefix`: Lowercase the `T` prefix of t-strings (for example,
+   `T"hello"` becomes `t"hello"`).
+ - `wrap_comprehension_in`: Wrap the `in` clause of list and dictionary comprehensions
+diff --git a/src/black/lines.py b/src/black/lines.py
+index 3f4f4df348c..10071958177 100644
+--- a/src/black/lines.py
++++ b/src/black/lines.py
+@@ -1311,7 +1311,14 @@ def _maybe_empty_lines_for_class_or_def(
+             newlines = 1 if current_line.depth else 2
+             # If a user has left no space after a dummy implementation, don't insert
+             # new lines. This is useful for instance for @overload or Protocols.
+-            if self.previous_line.is_stub_def and not user_had_newline:
++            if (
++                self.previous_line.is_stub_def
++                and not user_had_newline
++                and (
++                    Preview.blank_line_after_stub_method not in self.mode
++                    or self.previous_line.depth == current_line.depth
++                )
++            ):
+                 newlines = 0
+         if comment_to_add_newlines is not None:
+             previous_block = comment_to_add_newlines.previous_block
+diff --git a/src/black/mode.py b/src/black/mode.py
+index f40053e6785..ca90460904b 100644
+--- a/src/black/mode.py
++++ b/src/black/mode.py
+@@ -269,6 +269,7 @@ class Preview(Enum):
+     remove_redundant_unpacking_parentheses = auto()
+     fix_magic_trailing_comma_trailer_split = auto()
+     keep_dict_keys_with_operators = auto()
++    blank_line_after_stub_method = auto()
+ 
+ 
+ UNSTABLE_FEATURES: set[Preview] = {
+diff --git a/src/black/resources/black.schema.json b/src/black/resources/black.schema.json
+index 862fea02bc9..87fbc4819d1 100644
+--- a/src/black/resources/black.schema.json
++++ b/src/black/resources/black.schema.json
+@@ -98,7 +98,8 @@
+           "normalize_tstring_prefix",
+           "remove_redundant_unpacking_parentheses",
+           "fix_magic_trailing_comma_trailer_split",
+-          "keep_dict_keys_with_operators"
++          "keep_dict_keys_with_operators",
++          "blank_line_after_stub_method"
+         ]
+       },
+       "description": "Enable specific features included in the `--unstable` style. Requires `--preview`. No compatibility guarantees are provided on the behavior or existence of any unstable features."

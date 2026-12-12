@@ -1,0 +1,59 @@
+diff --git a/celery/canvas.py b/celery/canvas.py
+index 0b62c22954b..420b8ee8765 100644
+--- a/celery/canvas.py
++++ b/celery/canvas.py
+@@ -1420,7 +1420,7 @@ def prepare_steps(self, args, kwargs, tasks,
+                 # for chords we freeze by pretending it's a normal
+                 # signature instead of a group.
+                 tasks.pop()
+-                results.pop()
++                body_res = results.pop()
+                 try:
+                     task = chord(
+                         task, body=prev_task,
+@@ -1435,10 +1435,20 @@ def prepare_steps(self, args, kwargs, tasks,
+                         task, body=prev_task,
+                         root_id=root_id, app=app,
+                     )
+-                # Do not overwrite prev_res here; it may intentionally be a GroupResult (see #8903).
+-                # But we must reset prev_task after the pop so we don't link a chord to its own body
+-                # when use_link/task_protocol==1.
++                # Reset prev_task after the pop so we don't link a chord to
++                # its own body when use_link/task_protocol==1.
+                 prev_task = tasks[-1] if tasks else None
++                # The rest of the chain is linked to the body's result,
++                # directly or through the GroupResult of a following chord.
++                # Unlink it so it is linked to the chord's result below;
++                # otherwise the body's id is in the result tree twice
++                # (#9608), which chord.freeze() rejects (#8890).
++                node = results[-1] if results else None
++                while node is not None and node.parent is not body_res:
++                    node = node.parent
++                if node is not None:
++                    node.parent = None
++                    prev_res = node
+ 
+             if is_last_task:
+                 # chain(task_id=id) means task id is set for the last task
+diff --git a/t/canvas_helpers.py b/t/canvas_helpers.py
+new file mode 100644
+index 00000000000..f18d4f82fa0
+--- /dev/null
++++ b/t/canvas_helpers.py
+@@ -0,0 +1,16 @@
++def ids_in_as_tuple(tuple_repr):
++    """Return the id of every node in an as_tuple() tree."""
++    ids = []
++
++    def walk(tup):
++        if tup is None:
++            return
++        (res, nodes) = tup
++        (node_id, parent) = res
++        ids.append(node_id)
++        for child in nodes or ():
++            walk(child)
++        walk(parent)
++
++    walk(tuple_repr)
++    return ids

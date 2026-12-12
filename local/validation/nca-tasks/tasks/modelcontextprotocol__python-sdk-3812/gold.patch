@@ -1,0 +1,154 @@
+diff --git a/docs/client/index.md b/docs/client/index.md
+index 2edf48e11f..c4c392bf5c 100644
+--- a/docs/client/index.md
++++ b/docs/client/index.md
+@@ -42,7 +42,7 @@ Everything else on this page is identical across all four. Headers, subprocesses
+ Four read-only properties, populated the moment you enter the block:
+ 
+ * `client.server_info`: the server's identity, or `None` for a 2026-era server that does not report one (python-sdk servers do by default). `server_info.name` here is `"Bookshop"`, `server_info.version` is whatever the server reports.
+-* `client.server_capabilities`: what the server can do (`tools`, `resources`, `prompts`, `completions`, ...). A capability the server doesn't have is `None`.
++* `client.server_capabilities`: what the server can do (`tools`, `resources`, `prompts`, `completions`, ...). A capability the server doesn't have is `None`. Capabilities the SDK doesn't model, such as MCP Events' `events`, are in `client.server_capabilities.model_extra`.
+ * `client.protocol_version`: the protocol version the two sides agreed on. Here it is `"2026-07-28"`.
+ * `client.instructions`: the server's `instructions=` string, or `None` if it didn't set one.
+ 
+diff --git a/docs/migration.md b/docs/migration.md
+index 91379bd0f6..c7b2d4c8d5 100644
+--- a/docs/migration.md
++++ b/docs/migration.md
+@@ -365,6 +365,8 @@ params = CallToolRequestParams(
+ 
+ If you relied on extra fields round-tripping through MCP types, move that data into `_meta`.
+ 
++`ClientCapabilities` and `ServerCapabilities` are exceptions: the spec defines them as an open set, so unknown top-level keys are kept in `model_extra` and sent on the wire.
++
+ ### Resource URI type changed from `AnyUrl` to `str`
+ 
+ The `uri` field on resource-related types now uses `str` instead of Pydantic's `AnyUrl`. This aligns with the [MCP specification schema](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.ts) which defines URIs as plain strings (`uri: string`) without strict URL validation. This change allows relative paths like `users/me` that were previously rejected.
+@@ -2653,7 +2655,7 @@ Validation runs when the result is serialized onto the wire, not when the model
+ 
+ ### Client validates inbound traffic against the protocol schema
+ 
+-`ClientSession` now validates server requests, notifications, and results against the negotiated protocol version's schema before parsing them into `mcp.types` models. Spec-invalid server output that the previous monolith parse tolerated may now raise `pydantic.ValidationError` from `list_tools()`, `call_tool()`, and similar calls. `_meta` remains the sanctioned place for result extras (and `experimental` for capability extras).
++`ClientSession` now validates server requests, notifications, and results against the negotiated protocol version's schema before parsing them into `mcp.types` models. Spec-invalid server output that the previous monolith parse tolerated may now raise `pydantic.ValidationError` from `list_tools()`, `call_tool()`, and similar calls. `_meta` remains the sanctioned place for result extras. Capabilities are an open set, so unknown capability keys are kept.
+ 
+ ### Unknown request methods now return `-32601` (Method not found)
+ 
+diff --git a/scripts/gen_surface_types.py b/scripts/gen_surface_types.py
+index 230e704682..fff6837165 100644
+--- a/scripts/gen_surface_types.py
++++ b/scripts/gen_surface_types.py
+@@ -106,12 +106,24 @@
+ }
+ 
+ # Classes the spec defines as open key-value bags: `_meta` content, the
+-# JSON-Schema-document fields on `Tool`, and the schemas with explicit
+-# `additionalProperties: {}`. These keep `extra="allow"` so the sieve preserves
+-# arbitrary keys; every other class ignores extras. Per-version because codegen
+-# reuses class names across versions for unrelated schemas (e.g. `Data`).
++# JSON-Schema-document fields on `Tool`, the capability objects (documented as
++# "not a closed set"), and the schemas with explicit `additionalProperties: {}`.
++# These keep `extra="allow"` so the sieve preserves arbitrary keys; every other
++# class ignores extras. Per-version because codegen reuses class names across
++# versions for unrelated schemas (e.g. `Data`).
+ OPEN_CLASSES: dict[str, frozenset[str]] = {
+-    "2025-11-25": frozenset({"Meta", "InputSchema", "OutputSchema", "Result", "GetTaskPayloadResult", "Data"}),
++    "2025-11-25": frozenset(
++        {
++            "Meta",
++            "InputSchema",
++            "OutputSchema",
++            "Result",
++            "GetTaskPayloadResult",
++            "Data",
++            "ClientCapabilities",
++            "ServerCapabilities",
++        }
++    ),
+     "2026-07-28": frozenset(
+         {
+             "MetaObject",
+@@ -122,6 +134,8 @@
+             "InputSchema",
+             "OutputSchema",
+             "Result",
++            "ClientCapabilities",
++            "ServerCapabilities",
+         }
+     ),
+ }
+diff --git a/src/mcp-types/mcp_types/_types.py b/src/mcp-types/mcp_types/_types.py
+index e91fdcc3b9..c00eb8e061 100644
+--- a/src/mcp-types/mcp_types/_types.py
++++ b/src/mcp-types/mcp_types/_types.py
+@@ -393,6 +393,8 @@ class ClientCapabilities(MCPModel):
+     `initialize` through 2025-11-25; per-request in `_meta` on 2026-07-28.
+     """
+ 
++    model_config = ConfigDict(extra="allow")
++
+     experimental: dict[str, dict[str, Any]] | None = None
+     """Experimental, non-standard capabilities that the client supports."""
+     sampling: SamplingCapability | None = None
+@@ -485,6 +487,8 @@ class ServerTasksCapability(MCPModel):
+ class ServerCapabilities(MCPModel):
+     """Capabilities that a server may support. Not a closed set."""
+ 
++    model_config = ConfigDict(extra="allow")
++
+     experimental: dict[str, dict[str, Any]] | None = None
+     """Experimental, non-standard capabilities that the server supports."""
+ 
+diff --git a/src/mcp-types/mcp_types/_v2025_11_25/__init__.py b/src/mcp-types/mcp_types/_v2025_11_25/__init__.py
+index 1210a80aff..6444417884 100644
+--- a/src/mcp-types/mcp_types/_v2025_11_25/__init__.py
++++ b/src/mcp-types/mcp_types/_v2025_11_25/__init__.py
+@@ -196,7 +196,7 @@ class ClientCapabilities(WireModel):
+     """
+ 
+     model_config = ConfigDict(
+-        extra="ignore",
++        extra="allow",
+     )
+     elicitation: Elicitation | None = None
+     """
+@@ -1106,7 +1106,7 @@ class ServerCapabilities(WireModel):
+     """
+ 
+     model_config = ConfigDict(
+-        extra="ignore",
++        extra="allow",
+     )
+     completions: dict[str, Any] | None = None
+     """
+diff --git a/src/mcp-types/mcp_types/_v2026_07_28/__init__.py b/src/mcp-types/mcp_types/_v2026_07_28/__init__.py
+index 869700f272..ed237d7ad8 100644
+--- a/src/mcp-types/mcp_types/_v2026_07_28/__init__.py
++++ b/src/mcp-types/mcp_types/_v2026_07_28/__init__.py
+@@ -2041,7 +2041,7 @@ class ServerCapabilities(WireModel):
+     """
+ 
+     model_config = ConfigDict(
+-        extra="ignore",
++        extra="allow",
+     )
+     completions: JSONObject | None = None
+     """
+@@ -2287,7 +2287,7 @@ class ClientCapabilities(WireModel):
+     """
+ 
+     model_config = ConfigDict(
+-        extra="ignore",
++        extra="allow",
+     )
+     elicitation: Elicitation | None = None
+     """
+diff --git a/src/mcp/server/connection.py b/src/mcp/server/connection.py
+index 99ba2da481..bdd38f40b7 100644
+--- a/src/mcp/server/connection.py
++++ b/src/mcp/server/connection.py
+@@ -490,4 +490,4 @@ def check_capability(self, capability: ClientCapabilities) -> bool:
+             for identifier in capability.extensions:
+                 if identifier not in have.extensions:
+                     return False
+-        return True
++        return set(capability.model_extra or {}) <= set(have.model_extra or {})

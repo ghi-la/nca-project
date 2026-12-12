@@ -1,0 +1,1 @@
+may be useful also for the client, not only the server

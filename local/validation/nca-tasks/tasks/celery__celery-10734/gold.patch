@@ -1,0 +1,89 @@
+diff --git a/celery/worker/consumer/consumer.py b/celery/worker/consumer/consumer.py
+index 72fc1070039..0725e47e295 100644
+--- a/celery/worker/consumer/consumer.py
++++ b/celery/worker/consumer/consumer.py
+@@ -8,7 +8,7 @@
+ import logging
+ import os
+ import warnings
+-from collections import defaultdict
++from collections import defaultdict, deque
+ from time import sleep
+ 
+ from billiard.common import restart_state
+@@ -250,7 +250,7 @@ def __init__(self, on_task_request,
+             # connect again.
+             self.app.conf.broker_connection_timeout = None
+ 
+-        self._pending_operations = []
++        self._pending_operations = deque()
+ 
+         self.steps = []
+         self.blueprint = self.Blueprint(
+@@ -260,6 +260,10 @@ def __init__(self, on_task_request,
+         self.blueprint.apply(self, **dict(worker_options or {}, **kwargs))
+ 
+     def call_soon(self, p, *args, **kwargs):
++        """Schedule a callback.
++
++        Callback ordering is not guaranteed across pool implementations.
++        """
+         p = ppartial(p, *args, **kwargs)
+         if self.hub:
+             return self.hub.call_soon(p)
+@@ -294,7 +298,7 @@ def perform_pending_operations(self):
+         if not self.hub:
+             while self._pending_operations:
+                 try:
+-                    self._pending_operations.pop()()
++                    self._pending_operations.popleft()()
+                 except Exception as exc:  # pylint: disable=broad-except
+                     logger.exception('Pending callback raised: %r', exc)
+ 
+diff --git a/t/integration/tasks.py b/t/integration/tasks.py
+index 8160ada39e5..bd70116cb7a 100644
+--- a/t/integration/tasks.py
++++ b/t/integration/tasks.py
+@@ -8,7 +8,7 @@
+ from celery.canvas import signature
+ from celery.exceptions import Reject, SoftTimeLimitExceeded
+ from celery.utils.log import get_task_logger
+-from celery.worker.control import control_command
++from celery.worker.control import add_consumer, cancel_consumer, control_command, inspect_command
+ 
+ LEGACY_TASKS_DISABLED = True
+ try:
+@@ -36,6 +36,20 @@ def pidbox_reset_error(state, **kwargs):
+     raise RuntimeError('pidbox reset integration test')
+ 
+ 
++@control_command(args=[('queue', str)], visible=False)
++def schedule_add_then_cancel_consumer(state, queue, **kwargs):
++    """Schedule two queue operations in one pidbox callback."""
++    add_consumer(state, queue)
++    cancel_consumer(state, queue)
++    return {"scheduled": queue}
++
++
++@inspect_command(visible=False)
++def pending_operations_count(state, **kwargs):
++    """Return the number of deferred consumer operations."""
++    return len(state.consumer._pending_operations)
++
++
+ @shared_task
+ def identity(x):
+     """Return the argument."""
+diff --git a/t/smoke/workers/docker/dev b/t/smoke/workers/docker/dev
+index 87ede5c9572..16d9de674ce 100644
+--- a/t/smoke/workers/docker/dev
++++ b/t/smoke/workers/docker/dev
+@@ -40,7 +40,7 @@ WORKDIR /celery
+ COPY --chown=test_user:test_user . /celery
+ RUN pip install --no-cache-dir --upgrade \
+     pip \
+-    -e /celery[redis,pymemcache,pydantic,sqs] \
++    -e /celery[gevent,redis,pymemcache,pydantic,sqs] \
+     "${PYTEST_CELERY_PKG}"
+ # --force-reinstall: pip keeps the PyPI copy when the Git checkout reports
+ # the same version string.

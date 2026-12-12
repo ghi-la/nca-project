@@ -1,0 +1,115 @@
+diff --git a/CHANGES.md b/CHANGES.md
+index 7424b3b4b9a..d705103258e 100644
+--- a/CHANGES.md
++++ b/CHANGES.md
+@@ -34,6 +34,8 @@
+   raw strings, which changed their value (#5482)
+ - Avoid adding unnecessary parentheses around unbreakable right-hand side expressions in
+   assignments (such as annotated assignments or subscript targets) (#5473)
++- Parenthesize expressions with parameter comments when they exceed the line length
++  under `--preview` (#5442)
+ - Fix `wrap_long_dict_values_in_parens` dropping the parentheses around a right-hand
+   side that contains a dictionary, leaving a line over the length limit (#5492)
+ 
+diff --git a/docs/the_black_code_style/future_style.md b/docs/the_black_code_style/future_style.md
+index 545d0028b4d..8dec9291637 100644
+--- a/docs/the_black_code_style/future_style.md
++++ b/docs/the_black_code_style/future_style.md
+@@ -69,6 +69,36 @@ Currently, the following features are included in the preview style:
+   annotated assignments or subscript targets) when the expression cannot fit within the
+   line length even with parentheses.
+   ([see below](labels/avoid-parens-for-unbreakable-rhs-in-assignments))
++- `parenthesize_expressions_with_comments`: Parenthesize expressions (such as function
++  calls) that exceed the line length when their parameters contain comments.
++  ([see below](labels/parenthesize-expressions-with-comments))
++
++(labels/parenthesize-expressions-with-comments)=
++
++### Parenthesizing expressions with parameter comments
++
++When an expression in an assignment (such as a function call) exceeds the line length
++and contains parameter comments, Black previously failed to wrap the expression in
++parentheses. With this feature enabled, Black wraps the expression so that the line fits
++within the line length limit:
++
++```python
++# Before (with -l 30)
++long_variable_name = long_function_name(
++    first_parameter,
++    # comment
++    second_parameter,
++)
++
++# After (with --preview -l 30)
++long_variable_name = (
++    long_function_name(
++        first_parameter,
++        # comment
++        second_parameter,
++    )
++)
++```
+ 
+ (labels/avoid-parens-for-unbreakable-rhs-in-assignments)=
+ 
+diff --git a/src/black/linegen.py b/src/black/linegen.py
+index c18e95581c9..7a67063a421 100644
+--- a/src/black/linegen.py
++++ b/src/black/linegen.py
+@@ -2603,7 +2603,14 @@ def run_transformer(
+         # `transform(line)` potentially destroys the line's underlying node
+         # structure), then we can't proceed. Doing so would cause the below
+         # call to `append_leaves()` to fail.
+-        or any(leaf.parent is None for leaf in line.leaves)
++        or any(
++            leaf.parent is None
++            for leaf in line.leaves
++            if (
++                Preview.parenthesize_expressions_with_comments not in mode
++                or leaf.type != STANDALONE_COMMENT
++            )
++        )
+     ):
+         return result
+ 
+@@ -2613,6 +2620,13 @@ def run_transformer(
+     second_opinion = run_transformer(
+         line_copy, transform, mode, features_fop, line_str=line_str
+     )
+-    if all(is_line_short_enough(ln, mode=mode) for ln in second_opinion):
++    if all(
++        is_line_short_enough(ln, mode=mode)
++        for ln in second_opinion
++        if (
++            Preview.parenthesize_expressions_with_comments not in mode
++            or not ln.is_comment
++        )
++    ):
+         result = second_opinion
+     return result
+diff --git a/src/black/mode.py b/src/black/mode.py
+index 4ef09d96bbe..82c08804685 100644
+--- a/src/black/mode.py
++++ b/src/black/mode.py
+@@ -272,6 +272,7 @@ class Preview(Enum):
+     blank_line_after_stub_method = auto()
+     keep_commented_expressions_together = auto()
+     avoid_parens_for_unbreakable_rhs_in_assignments = auto()
++    parenthesize_expressions_with_comments = auto()
+ 
+ 
+ UNSTABLE_FEATURES: set[Preview] = {
+diff --git a/src/black/resources/black.schema.json b/src/black/resources/black.schema.json
+index c1d5df17993..278c0d1d117 100644
+--- a/src/black/resources/black.schema.json
++++ b/src/black/resources/black.schema.json
+@@ -101,7 +101,8 @@
+           "keep_dict_keys_with_operators",
+           "blank_line_after_stub_method",
+           "keep_commented_expressions_together",
+-          "avoid_parens_for_unbreakable_rhs_in_assignments"
++          "avoid_parens_for_unbreakable_rhs_in_assignments",
++          "parenthesize_expressions_with_comments"
+         ]
+       },
+       "description": "Enable specific features included in the `--unstable` style. Requires `--preview`. No compatibility guarantees are provided on the behavior or existence of any unstable features."

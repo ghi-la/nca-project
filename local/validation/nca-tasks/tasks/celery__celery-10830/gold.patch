@@ -1,0 +1,160 @@
+diff --git a/celery/backends/base.py b/celery/backends/base.py
+index 1327c48216e..5b332588032 100644
+--- a/celery/backends/base.py
++++ b/celery/backends/base.py
+@@ -1155,11 +1155,27 @@ def __init__(self, *args, **kwargs):
+         if hasattr(self.key_t, '__func__'):  # pragma: no cover
+             self.key_t = self.key_t.__func__  # remove binding
+         super().__init__(*args, **kwargs)
++        self._chord_expires = self.app.conf.get('result_chord_expires')
+         self._add_global_keyprefix()
+         self._encode_prefixes()
+         if self.implements_incr:
+             self.apply_chord = self._apply_chord_incr
+ 
++    @property
++    def chord_expires(self):
++        if self._chord_expires is None:
++            return self.expires
++        return self.prepare_expires(self._chord_expires, type=int)
++
++    @property
++    def _chord_result_expires(self):
++        # Header results and a saved GroupResult are also read by users, so
++        # never keep them for less than result_expires (0 means no expiry).
++        expires = self.chord_expires
++        if not expires or not self.expires:
++            return 0
++        return max(expires, self.expires)
++
+     def _add_global_keyprefix(self):
+         """
+         This method prepends the global keyprefix to the existing keyprefixes.
+@@ -1381,6 +1397,8 @@ def _apply_chord_incr(self, header_result_args, body, **kwargs):
+         self.ensure_chords_allowed()
+         header_result = self.app.GroupResult(*header_result_args)
+         header_result.save(backend=self)
++        self.expire(self.get_key_for_group(header_result.id),
++                    self._chord_result_expires)
+ 
+     def on_chord_part_return(self, request, state, result, **kwargs):
+         if not self.implements_incr:
+@@ -1449,8 +1467,16 @@ def on_chord_part_return(self, request, state, result, **kwargs):
+             finally:
+                 deps.delete()
+                 self.delete(key)
++                # The chord is done: give the header results back their
++                # normal lifetime.
++                for dep in deps.results:
++                    self.expire(self.get_key_for_task(dep.id), self.expires)
+         else:
+-            self.expire(key, self.expires)
++            self.expire(key, self.chord_expires)
++            # The last part joins every header result, so keep this one too.
++            self.expire(self.get_key_for_group(gid), self._chord_result_expires)
++            self.expire(self.get_key_for_task(request.id),
++                        self._chord_result_expires)
+ 
+ 
+ class KeyValueStoreBackend(BaseKeyValueStoreBackend, SyncBackendMixin):
+diff --git a/celery/backends/cache.py b/celery/backends/cache.py
+index 488270ee4de..25337d1afcb 100644
+--- a/celery/backends/cache.py
++++ b/celery/backends/cache.py
+@@ -5,11 +5,22 @@
+ from celery.exceptions import ImproperlyConfigured
+ from celery.utils import deprecated
+ from celery.utils.functional import LRUCache
++from celery.utils.log import get_logger
+ 
+ from .base import KeyValueStoreBackend
+ 
+ __all__ = ('CacheBackend',)
+ 
++logger = get_logger(__name__)
++
++# Memcached reads a longer expiry as an absolute Unix time.
++MAX_RELATIVE_EXPIRES = 30 * 24 * 60 * 60
++
++W_CHORD_EXPIRES_TOO_LONG = """\
++result_chord_expires is over 30 days, which memcached reads as an absolute \
++time, so chord keys will expire at once.\
++"""
++
+ REQUIRES_BACKEND = """\
+ The Memcached backend requires the 'pymemcache' library. \
+ The 'pylibmc' and 'python-memcached' libraries are no longer used.\
+@@ -208,6 +219,9 @@ def __init__(self, app, expires=None, backend=None,
+             raise ImproperlyConfigured(UNKNOWN_BACKEND.format(
+                 self.backend, ', '.join(backends)))
+         self._encode_prefixes()  # rencode the keyprefixes
++        if (self._chord_expires is not None
++                and self.chord_expires > MAX_RELATIVE_EXPIRES):
++            logger.warning(W_CHORD_EXPIRES_TOO_LONG)
+ 
+     def get(self, key):
+         return self.client.get(key)
+@@ -223,7 +237,7 @@ def delete(self, key):
+ 
+     def _apply_chord_incr(self, header_result_args, body, **kwargs):
+         chord_key = self.get_key_for_chord(header_result_args[0])
+-        self.client.set(chord_key, 0, self.expires or 0)
++        self.client.set(chord_key, 0, self.chord_expires or 0)
+         return super()._apply_chord_incr(
+             header_result_args, body, **kwargs)
+ 
+diff --git a/celery/backends/redis.py b/celery/backends/redis.py
+index 71f560a2f14..db529b60b96 100644
+--- a/celery/backends/redis.py
++++ b/celery/backends/redis.py
+@@ -400,7 +400,6 @@ def __init__(self, host=None, port=None, db=None, password=None,
+                  connection_pool=None, **kwargs):
+         super().__init__(expires_type=int, **kwargs)
+         _get = self.app.conf.get
+-        self._chord_expires = _get('result_chord_expires')
+         failure_expires = _get('result_failure_expires')
+         self.failure_expires = (
+             self.expires if failure_expires is None
+@@ -754,12 +753,6 @@ def _unpack_chord_result(self, tup, decode,
+             raise chord_error
+         return retval
+ 
+-    @property
+-    def chord_expires(self):
+-        if self._chord_expires is None:
+-            return self.expires
+-        return self.prepare_expires(self._chord_expires, type=int)
+-
+     def _set_chord_key(self, key, value):
+         if isinstance(value, str) and len(value) > self._MAX_STR_VALUE_SIZE:
+             raise BackendStoreError('value too large for Redis backend')
+diff --git a/docs/userguide/configuration.rst b/docs/userguide/configuration.rst
+index 49a66656294..3a75eac28ee 100644
+--- a/docs/userguide/configuration.rst
++++ b/docs/userguide/configuration.rst
+@@ -1091,8 +1091,11 @@ Default: Same as :setting:`result_expires`.
+ 
+ Time (in seconds, or a :class:`~datetime.timedelta` object) a chord's
+ bookkeeping is kept after the chord starts or after one of its header tasks
+-finishes. If it runs out before the next header task finishes, the chord's
+-body never runs, so set it longer than the slowest header task.
++finishes. With the cache backend, each header task's result is also kept that
++long after the task finishes, and never for less than :setting:`result_expires`.
++When the chord finishes, the header results get :setting:`result_expires` back.
++If it runs out before the chord's last header task finishes, the chord's body
++never runs, so set it longer than the chord's total run time.
+ A value of 0 means the chord's bookkeeping never expires while the chord is
+ open, and the saved header of a chord with nested groups never expires.
+ The bookkeeping of a chord that never completes, for example after a lost
+@@ -1100,7 +1103,10 @@ header task, is then never removed.
+ 
+ .. note::
+ 
+-    For the moment this only works with the Redis backend.
++    For the moment this only works with the cache and Redis backends.
++
++    Memcached reads an expiry over 30 days as an absolute time, so keep this
++    setting at 30 days or less with the cache backend.
+ 
+ .. setting:: result_failure_expires
+ 
