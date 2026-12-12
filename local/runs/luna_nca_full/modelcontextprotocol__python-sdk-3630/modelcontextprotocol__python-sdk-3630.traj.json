@@ -1,0 +1,1628 @@
+{
+  "info": {
+    "model_stats": {
+      "instance_cost": 0.00320736,
+      "api_calls": 11
+    },
+    "config": {
+      "agent": {
+        "system_template": "You are a helpful assistant that can interact with a computer shell to solve programming tasks.\n",
+        "instance_template": "<pr_description>\nConsider the following PR description:\n{{task}}\n</pr_description>\n\n<instructions>\n# Task Instructions\n\n## Overview\n\nYou're a software engineer interacting continuously with a computer by submitting commands.\nYou'll be helping implement necessary changes to meet requirements in the PR description.\nYour task is specifically to make changes to non-test files in the current directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.\n<IMPORTANT>This is an interactive process where you will think and issue AT LEAST ONE command, see the result, then think and issue your next command(s).</important>\n\nFor each response:\n\n1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish\n2. Provide one or more bash tool calls to execute\n\n## Important Boundaries\n\n- MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)\n- DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)\n\n## Recommended Workflow\n\n1. Analyze the codebase by finding and reading relevant files\n2. Create a script to reproduce the issue\n3. Edit the source code to resolve the issue\n4. Verify your fix works by running your script again\n5. Test edge cases to ensure your fix is robust\n\n## Command Execution Rules\n\nYou are operating in an environment where\n\n1. You issue at least one command\n2. The system executes the command(s) in a subshell\n3. You see the result(s)\n4. You write your next command(s)\n\nEach response should include:\n\n1. **Reasoning text** where you explain your analysis and plan\n2. At least one tool call with your command\n\n**CRITICAL REQUIREMENTS:**\n\n- Your response SHOULD include reasoning text explaining what you're doing\n- Your response MUST include AT LEAST ONE bash tool call. You can make MULTIPLE tool calls in a single response when the commands are independent (e.g., searching multiple files, reading different parts of the codebase).\n- Directory or environment variable changes are not persistent. Every action is executed in a new subshell.\n- However, you can prefix any action with `MY_ENV_VAR=MY_VALUE cd /path/to/working/dir && ...` or write/load environment variables from files\n\nExample of a CORRECT response:\n<example_response>\nI need to understand the Builder-related code. Let me find relevant files and check the project structure.\n\n[Makes multiple bash tool calls: {\"command\": \"ls -la\"}, {\"command\": \"find src -name '*.java' | grep -i builder\"}, {\"command\": \"cat README.md | head -50\"}]\n</example_response>\n\n## Environment Details\n\n- You have a full Linux shell environment\n- Always use non-interactive flags (-y, -f) for commands\n- Avoid interactive tools like vi, nano, or any that require user input\n- You can use bash commands or invoke any tool that is available in the environment\n- You can also create new tools or scripts to help you with the task\n- If a tool isn't available, you can also install it\n\n## Submission\n\nWhen you've completed your work, you MUST submit your changes as a git patch.\nFollow these steps IN ORDER, with SEPARATE commands:\n\nStep 1: Create the patch file\nRun `git diff -- path/to/file1 path/to/file2 > patch.txt` listing only the source files you modified.\nDo NOT commit your changes.\n\n<IMPORTANT>\nThe patch must only contain changes to the specific source files you modified to fix the issue.\nDo not submit file creations or changes to any of the following files:\n\n- test and reproduction files\n- helper scripts, tests, or tools that you created\n- installation, build, packaging, configuration, or setup scripts unless they are directly part of the issue you were fixing (you can assume that the environment is already set up for your client)\n- binary or compiled files\n</IMPORTANT>\n\nStep 2: Verify your patch\nInspect patch.txt to confirm it only contains your intended changes and headers show `--- a/` and `+++ b/` paths.\n\nStep 3: Submit (EXACT command required)\nYou MUST use this EXACT command to submit:\n\n```bash\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\n```\n\nIf the command fails (nonzero exit status), it will not submit.\n\n<CRITICAL>\n- Creating/viewing the patch and submitting it MUST be separate commands (not combined with &&).\n- If you modify patch.txt after verifying, you SHOULD verify again before submitting.\n- You CANNOT continue working (reading, editing, testing) in any way on this task after submitting.\n</CRITICAL>\n</instructions>\n",
+        "step_limit": 75,
+        "cost_limit": 0.3,
+        "output_path": null
+      },
+      "agent_type": "minisweagent.run.benchmarks.swebench.ProgressTrackingAgent",
+      "model": {
+        "model_name": "openai/gpt-6-luna",
+        "model_kwargs": {
+          "drop_params": true,
+          "temperature": 0.0,
+          "parallel_tool_calls": true,
+          "reasoning_effort": "low"
+        },
+        "litellm_model_registry": null,
+        "set_cache_control": null,
+        "cost_tracking": "default",
+        "format_error_template": "Tool call error:\n\n<error>\n{{error}}\n</error>\n\nHere is general guidance on how to submit correct toolcalls:\n\nEvery response needs to use the 'bash' tool at least once to execute commands.\n\nCall the bash tool with your command as the argument:\n- Tool: bash\n- Arguments: {\"command\": \"your_command_here\"}\n\nIf you have completed your assignment, please consult the first message about how to\nsubmit your solution (you will not be able to continue working on this task after that).\n",
+        "observation_template": "{% if output.exception_info -%}\n<exception>{{output.exception_info}}</exception>\n{% endif -%}\n<returncode>{{output.returncode}}</returncode>\n{% if output.output | length < 10000 -%}\n<output>\n{{ output.output -}}\n</output>\n{%- else -%}\n<warning>\nThe output of your last command was too long.\nPlease try a different command that produces less output.\nIf you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.\nIf you're using grep or find and it produced too much output, you can use a more selective search pattern.\nIf you really need to see something from the full command's output, you can redirect output to a file and then search in that file.\n</warning>\n{%- set elided_chars = output.output | length - 10000 -%}\n<output_head>\n{{ output.output[:5000] }}\n</output_head>\n<elided_chars>\n{{ elided_chars }} characters elided\n</elided_chars>\n<output_tail>\n{{ output.output[-5000:] }}\n</output_tail>\n{%- endif -%}\n",
+        "multimodal_regex": ""
+      },
+      "model_type": "minisweagent.models.litellm_model.LitellmModel",
+      "environment": {
+        "image": "swebench/sweb.eval.x86_64.modelcontextprotocol_1776_python-sdk-3630:latest",
+        "cwd": "/testbed",
+        "env": {
+          "PAGER": "cat",
+          "MANPAGER": "cat",
+          "LESS": "-R",
+          "PIP_PROGRESS_BAR": "off",
+          "TQDM_DISABLE": "1"
+        },
+        "forward_env": [],
+        "timeout": 60,
+        "executable": "docker",
+        "run_args": [
+          "--rm"
+        ],
+        "container_timeout": "2h",
+        "pull_timeout": 120,
+        "interpreter": [
+          "bash",
+          "-c"
+        ]
+      },
+      "environment_type": "minisweagent.environments.docker.DockerEnvironment"
+    },
+    "mini_version": "2.2.8",
+    "exit_status": "Submitted",
+    "submission": ""
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a helpful assistant that can interact with a computer shell to solve programming tasks."
+    },
+    {
+      "role": "user",
+      "content": "<pr_description>\nConsider the following PR description:\nMcp-Param-* validation runs the full tools/list handler on every tools/call\n### Description\n\nOn the `2026-07-28` HTTP path, every `tools/call` with arguments runs the server's full `tools/list` handler before dispatch, to find the called tool's `inputSchema` for `Mcp-Param-*` validation (`_mcp_param_rejection` \u2192 `_tool_input_schema`, added in #3033). There is no way to opt out, and it runs even when no tool declares `x-mcp-header`.\n\nFor a server whose `tools/list` is expensive this is a large per-call cost. We run a gateway that aggregates ~7 backend MCP servers; its `tools/list` fans out to every backend with per-user credentials, so each `tools/call` now lists every backend. #3033 notes this cost as \"optimizable later\"; a by-name schema lookup, or skipping the check when no tool declares `x-mcp-header`, would avoid it.\n\nExpected: a `tools/call` doesn't invoke the `tools/list` handler (or there's a way to avoid it). Actual: one full listing per `tools/call`.\n\n### Example Code\n\n```python\nimport asyncio\nimport threading\nimport time\n\nimport uvicorn\nfrom mcp import types\nfrom mcp.client.client import Client\nfrom mcp.server.lowlevel.server import Server\n\nlist_calls = 0\n\n\nasync def on_list_tools(ctx, params):\n    global list_calls\n    list_calls += 1\n    return types.ListToolsResult(\n        tools=[\n            types.Tool(\n                name=\"echo\",\n                inputSchema={\"type\": \"object\", \"properties\": {\"text\": {\"type\": \"string\"}}},\n            )\n        ]\n    )\n\n\nasync def on_call_tool(ctx, params):\n    # How many times tools/list ran before this call was dispatched.\n    return types.CallToolResult(content=[types.TextContent(type=\"text\", text=str(list_calls))])\n\n\nserver = Server(\"repro\", on_list_tools=on_list_tools, on_call_tool=on_call_tool)\napp = server.streamable_http_app(stateless_http=True, json_response=True)\nthreading.Thread(\n    target=uvicorn.Server(uvicorn.Config(app, port=8765, log_level=\"warning\")).run, daemon=True\n).start()\ntime.sleep(1)\n\n\nasync def main():\n    async with Client(\"http://127.0.0.1:8765/mcp\", mode=\"2026-07-28\") as client:\n        result = await client.call_tool(\"echo\", {\"text\": \"hi\"})\n    print(f\"tools/list calls before the tools/call was dispatched: {result.content[0].text}\")\n\n\nasyncio.run(main())\n```\n\nPrints `1`. With `mode=\"legacy\"` it prints `0`.\n\n### Python & MCP Python SDK\n\nPython 3.12.13, mcp 2.2.0\n\nRelated: #3513 (client-side analog), #3484.\n\nDrafted with AI assistance (Claude Code); the reproduction above was run against mcp 2.2.0.\n\n\n</pr_description>\n\n<instructions>\n# Task Instructions\n\n## Overview\n\nYou're a software engineer interacting continuously with a computer by submitting commands.\nYou'll be helping implement necessary changes to meet requirements in the PR description.\nYour task is specifically to make changes to non-test files in the current directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.\n<IMPORTANT>This is an interactive process where you will think and issue AT LEAST ONE command, see the result, then think and issue your next command(s).</important>\n\nFor each response:\n\n1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish\n2. Provide one or more bash tool calls to execute\n\n## Important Boundaries\n\n- MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)\n- DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)\n\n## Recommended Workflow\n\n1. Analyze the codebase by finding and reading relevant files\n2. Create a script to reproduce the issue\n3. Edit the source code to resolve the issue\n4. Verify your fix works by running your script again\n5. Test edge cases to ensure your fix is robust\n\n## Command Execution Rules\n\nYou are operating in an environment where\n\n1. You issue at least one command\n2. The system executes the command(s) in a subshell\n3. You see the result(s)\n4. You write your next command(s)\n\nEach response should include:\n\n1. **Reasoning text** where you explain your analysis and plan\n2. At least one tool call with your command\n\n**CRITICAL REQUIREMENTS:**\n\n- Your response SHOULD include reasoning text explaining what you're doing\n- Your response MUST include AT LEAST ONE bash tool call. You can make MULTIPLE tool calls in a single response when the commands are independent (e.g., searching multiple files, reading different parts of the codebase).\n- Directory or environment variable changes are not persistent. Every action is executed in a new subshell.\n- However, you can prefix any action with `MY_ENV_VAR=MY_VALUE cd /path/to/working/dir && ...` or write/load environment variables from files\n\nExample of a CORRECT response:\n<example_response>\nI need to understand the Builder-related code. Let me find relevant files and check the project structure.\n\n[Makes multiple bash tool calls: {\"command\": \"ls -la\"}, {\"command\": \"find src -name '*.java' | grep -i builder\"}, {\"command\": \"cat README.md | head -50\"}]\n</example_response>\n\n## Environment Details\n\n- You have a full Linux shell environment\n- Always use non-interactive flags (-y, -f) for commands\n- Avoid interactive tools like vi, nano, or any that require user input\n- You can use bash commands or invoke any tool that is available in the environment\n- You can also create new tools or scripts to help you with the task\n- If a tool isn't available, you can also install it\n\n## Submission\n\nWhen you've completed your work, you MUST submit your changes as a git patch.\nFollow these steps IN ORDER, with SEPARATE commands:\n\nStep 1: Create the patch file\nRun `git diff -- path/to/file1 path/to/file2 > patch.txt` listing only the source files you modified.\nDo NOT commit your changes.\n\n<IMPORTANT>\nThe patch must only contain changes to the specific source files you modified to fix the issue.\nDo not submit file creations or changes to any of the following files:\n\n- test and reproduction files\n- helper scripts, tests, or tools that you created\n- installation, build, packaging, configuration, or setup scripts unless they are directly part of the issue you were fixing (you can assume that the environment is already set up for your client)\n- binary or compiled files\n</IMPORTANT>\n\nStep 2: Verify your patch\nInspect patch.txt to confirm it only contains your intended changes and headers show `--- a/` and `+++ b/` paths.\n\nStep 3: Submit (EXACT command required)\nYou MUST use this EXACT command to submit:\n\n```bash\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\n```\n\nIf the command fails (nonzero exit status), it will not submit.\n\n<CRITICAL>\n- Creating/viewing the patch and submitting it MUST be separate commands (not combined with &&).\n- If you modify patch.txt after verifying, you SHOULD verify again before submitting.\n- You CANNOT continue working (reading, editing, testing) in any way on this task after submitting.\n</CRITICAL>\n</instructions>"
+    },
+    {
+      "content": "**THOUGHT:** I\u2019ll trace the HTTP tools/call dispatch and the `Mcp-Param-*` validation path, then adjust the implementation to avoid doing a full tools/list per call while preserving header validation where applicable.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"pwd && rg -n \\\"_mcp_param_rejection|_tool_input_schema|Mcp-Param|inputSchema\\\" src\"}",
+            "name": "bash"
+          },
+          "id": "call_4285308e91e34f0c8ba1b4bdde7f4688",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "message",
+              "parts": [
+                217
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "51d5b01aafcc33b9c553a9590762b582fa1bac3bfd64e773983729dd611008d6"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "pwd && rg -n \"_mcp_param_rejection|_tool_input_schema|Mcp-Param|inputSchema\" src",
+            "tool_call_id": "call_4285308e91e34f0c8ba1b4bdde7f4688"
+          }
+        ],
+        "response": {
+          "id": "resp_05e570ad6afc7630006b1db27dd30887d29e488c3c592f37c2",
+          "created": 1797108349,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** I\u2019ll trace the HTTP tools/call dispatch and the `Mcp-Param-*` validation path, then adjust the implementation to avoid doing a full tools/list per call while preserving header validation where applicable.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"pwd && rg -n \\\"_mcp_param_rejection|_tool_input_schema|Mcp-Param|inputSchema\\\" src\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_4285308e91e34f0c8ba1b4bdde7f4688",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "message",
+                        "parts": [
+                          217
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "51d5b01aafcc33b9c553a9590762b582fa1bac3bfd64e773983729dd611008d6"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 97,
+            "prompt_tokens": 1683,
+            "total_tokens": 1780,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 1680,
+              "cached_tokens": 0,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 1680,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 1680,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.0002588,
+        "timestamp": 1797108351.308724
+      }
+    },
+    {
+      "content": "<returncode>127</returncode>\n<output>\n/testbed\nbash: line 1: rg: command not found\n</output>",
+      "extra": {
+        "raw_output": "/testbed\nbash: line 1: rg: command not found\n",
+        "returncode": 127,
+        "timestamp": 1797108351.3935308,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_4285308e91e34f0c8ba1b4bdde7f4688",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** `rg` isn\u2019t installed in this environment, so I\u2019ll use standard `grep`/`find` to locate the relevant implementation.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"grep -R -n -E '_mcp_param_rejection|_tool_input_schema|Mcp-Param|inputSchema' . --include='*.py' | head -100\"}",
+            "name": "bash"
+          },
+          "id": "call_e92139a261ba4b71917c7cff5b9e7477",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_0c76d4a83d5cb857006b1db27fac7087d2a5bde45effa50fde",
+          "encrypted_content": "gAAAAABrHbJ_ArsW4XfQb33aca-JiVTH_ZkR5v5fHCOlQPOqGSxO4VCxbNk_Ss5dqurwhXvejVIHRqXz-CFJX5uDyENHIdGqhOaYS_PGV5UCRy3uXy4_vsskJSUSffls72A39xTvk7ZpcqQBMVmNCTBYAm1dvvxLK0TO9VRRUP0HbeUk9Gl_G05ZW5Z_A7OriwZ6niumm5GYb-fn9-19CydeVEqXhSXpih0yzMzLeMDEUFrTnoG94XIcB87j_QgLvbdaA4B4QbLUd_2GDl-LPKP5LBe8TRrOTHBS1V3CGtkFIyT_TOMzEz0dF1GyvMJ9Jx7E71dMDaPQ8r-6NlOXkIopLOtwg7JAoANpJP7ZQAIEiPagvM3RCca8cE8WHI3vR6XPiWoqhxHmPvERxI2mn9a10FNlBqhGGflevrgm1FQjnGKyyuF0AqtgaB-h-vZs2L4Fmg-RXEurXz8mUFQbJDeYV8rLhFSRXhl9CgSlhRKzTDseKaHn0MW60Fb3TDbCOj_j5FOETEZn-tDorkYCba2qTXaqu8DIn_Wt7TLnyQgq_Rs40ySX2fkIoxuaj3PHmJqyXFW_wV6F-GRQPfYDS-OWZkkfvPTZHmHcCmWjaBYoKO1yz5RsvWfKSTz7g0Q2WTTJFiCdkd4kwFELUgL2-eMimqSvZHuuAj_jQpCi8nN0LdShf-Z-9fpGwya2A4vMX2wuOqFF_uJosF8CfdVoUYO-jM9W9wHsVcrNVwZ4gmN7RfvzPRHAM22E7-bXTntdy9RYfkJsqiLsVSigUa09CZTsfWoQJ0vDw082vSfuK5LQLcmB1U4i_oRNvKyUkfftjDl0J-Lbm32KWmrJfUCJpkDA7PzaOfB4427PeW6Ro-7sQS0N97K-3XUMDaWYLJ8ygY6tDIf-yRt5PWqQJBAIRvxr1FUk6sbOLVCicn30KhSIgY_kMQ_zFICo9KYsujCvXkQukxIL1iG2G_9lVJeymrNHSRVFPl4cy5Vlj-_qCPk6yJn9FgYt5gknK6W4RlpcFFBR20AbAJ8A9dbhWdgNYdm1Iwhgv72pkEH20VKmslQjBxAq46-rIwyrbxRXRVsPAGUJ3iAtHKng6Mxg1UhqkbIYpkjFxhd7pZmN3XfmEJqmeerJzmfQ8aNCF7ZwssSlfloyK-S0iEijod3wq8QiQxf2O0Vs6zLIuQnUkPUuC1Jm2d5pGm6-v-Pe2Yx2XtoUwy48kzpNYv-zCIdb6kfOkS6kd7qkxlb7YknQ8qqtGnEwPxbOwe5woSgRbOqVJcq2ySmoYUDBp7j_jryzkrT2J8xYqLPZ44VLYMwrLUkuIjqY1rPYHRpKD26xR_uMA4LB6tMwP7pVp1zjtTAO5rxJtMF_5Fa6YvYLZ-gENjB5P_uuzq2mDh8mOAqf56hYAbXWOkXnroh-OAwDDpsl_IR8rUMRfEQTkum2FGsBrertkSyF9P8wDLiT1o-eFbtuIKm_HAvR3Glz5iQmI-G3HXT6wIpfycJQzHbM0Ixg448cHPWlOgI_P7gJIdadJseKF9ix1-2MEKGukfh2L7reK0ipL-u4P1B53YG5QcfyZ4QDQC2VMygKc4k7zh6Pup0Yhh_QLy1uS1FWu4nnP6Y2ACPpVADPhc4ty1ozo9Lio2ZvEITaOUXiT0WXaaHg0fLy7s1-lYHInqTk8DN2_AjKmjlyGjeitNcFQAZnGFCeN2gYbT5R6cnABbkE89ukevqGYkw_Z17a08hpbbPgxbJxWH10p73snKld4yeMHzCTsRXsxPMXPmvatBNMv2vApVB2PIDh_551A-NNVcY2-DO5lFwZx7ixcBJM3Jivs2D7tbO_Kq1IoasJQPI2TlbOTPazMgh0uo16z37A3MJcJvblHUQd2CEaLIQ-PcPtV2g90NDMVoFF0xj5VmQp2QGNPz2jXzhoNcikq7zsW9UsLuGfxe2QZ6adrbJye4_p33atrJ-T6vReoeILLT9MkLQyzMDWdIimOGMml_oSKdt_FxYGfLwaD-fyhb9phSPm3y6hn3tXQwx8TWHns9M5WqgkPh92y7N2LCGjB1yEBuxLrH1rShK38ZpPeAlf5oODzVNiiw_-ZgtWU5zlI4hb52ZozC2uP8Z9bGkbT0n0R69CQSJdXhoq6t9Yi_mbNE5fJbbrMFzYqALY1f6UI3X1R1smnjgx13kY5bncpb3iPU4JOy5m5ji9A0TLhFBkCFm7_P1aQghIfxOBahfI-3vHgm_N1ge9hRqmS7HrPe1NHzdd00vjksD6vXIOdlHwlvsfydBvqxhsZMlitSxKwOoS33NqmWpsNAT-kRvzZLcV7E11Efs2KHsYuyw7AoxSX1phYDlurzf5FzFbTnAwzARh6Y4Aj7U7j49e50AGUL-ovNFQAFnU1F_3IXDVl12i_XrnL81bJ1GiVFBIHqOhhoe9eYcp7DXPw3oJCOn9EpCJ4rWAs_zpJYqp4Ftw9EN07ZLZMkynsIkXk4A0bj0xqEBsCsf7TV66ExYUwHICdTlJlpwar_5-R7XNa1SZ5XTTM-nVI7Mybj9Bu_M3gHsC4MMR8Ki2WNg_aZ7mPSyz-_RxtX7L8P7W-OcLN5V_ByUhOhSqw-Qp7eKttU9MS-hxTC3--BuIWGjlpjZesgAzUpD-ig7cdS7HstfbGBJC3wU1wrMbpBBimoNQP-ctjVvrsxT9jIxnOE7Xap68b0-twplcajhoAMihcfu6pu1BlJPWRL0_Sia_RVUs8PVNBKWGCNDvoAQPWlm7b75vg4LJ-GF2rNMVBrLNCyofR8r7S4mF_IFu9LBZnaGJrV0wZQPXQBHjeu0=",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                128
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "8a424bd01829aaa8cf359f44c4e9f3e992adac9151b034e86397ab656ffc4ed5"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "grep -R -n -E '_mcp_param_rejection|_tool_input_schema|Mcp-Param|inputSchema' . --include='*.py' | head -100",
+            "tool_call_id": "call_e92139a261ba4b71917c7cff5b9e7477"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db27f772887d296a3258e325d7fe4",
+          "created": 1797108351,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** `rg` isn\u2019t installed in this environment, so I\u2019ll use standard `grep`/`find` to locate the relevant implementation.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"grep -R -n -E '_mcp_param_rejection|_tool_input_schema|Mcp-Param|inputSchema' . --include='*.py' | head -100\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_e92139a261ba4b71917c7cff5b9e7477",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_0c76d4a83d5cb857006b1db27fac7087d2a5bde45effa50fde",
+                    "encrypted_content": "gAAAAABrHbJ_ArsW4XfQb33aca-JiVTH_ZkR5v5fHCOlQPOqGSxO4VCxbNk_Ss5dqurwhXvejVIHRqXz-CFJX5uDyENHIdGqhOaYS_PGV5UCRy3uXy4_vsskJSUSffls72A39xTvk7ZpcqQBMVmNCTBYAm1dvvxLK0TO9VRRUP0HbeUk9Gl_G05ZW5Z_A7OriwZ6niumm5GYb-fn9-19CydeVEqXhSXpih0yzMzLeMDEUFrTnoG94XIcB87j_QgLvbdaA4B4QbLUd_2GDl-LPKP5LBe8TRrOTHBS1V3CGtkFIyT_TOMzEz0dF1GyvMJ9Jx7E71dMDaPQ8r-6NlOXkIopLOtwg7JAoANpJP7ZQAIEiPagvM3RCca8cE8WHI3vR6XPiWoqhxHmPvERxI2mn9a10FNlBqhGGflevrgm1FQjnGKyyuF0AqtgaB-h-vZs2L4Fmg-RXEurXz8mUFQbJDeYV8rLhFSRXhl9CgSlhRKzTDseKaHn0MW60Fb3TDbCOj_j5FOETEZn-tDorkYCba2qTXaqu8DIn_Wt7TLnyQgq_Rs40ySX2fkIoxuaj3PHmJqyXFW_wV6F-GRQPfYDS-OWZkkfvPTZHmHcCmWjaBYoKO1yz5RsvWfKSTz7g0Q2WTTJFiCdkd4kwFELUgL2-eMimqSvZHuuAj_jQpCi8nN0LdShf-Z-9fpGwya2A4vMX2wuOqFF_uJosF8CfdVoUYO-jM9W9wHsVcrNVwZ4gmN7RfvzPRHAM22E7-bXTntdy9RYfkJsqiLsVSigUa09CZTsfWoQJ0vDw082vSfuK5LQLcmB1U4i_oRNvKyUkfftjDl0J-Lbm32KWmrJfUCJpkDA7PzaOfB4427PeW6Ro-7sQS0N97K-3XUMDaWYLJ8ygY6tDIf-yRt5PWqQJBAIRvxr1FUk6sbOLVCicn30KhSIgY_kMQ_zFICo9KYsujCvXkQukxIL1iG2G_9lVJeymrNHSRVFPl4cy5Vlj-_qCPk6yJn9FgYt5gknK6W4RlpcFFBR20AbAJ8A9dbhWdgNYdm1Iwhgv72pkEH20VKmslQjBxAq46-rIwyrbxRXRVsPAGUJ3iAtHKng6Mxg1UhqkbIYpkjFxhd7pZmN3XfmEJqmeerJzmfQ8aNCF7ZwssSlfloyK-S0iEijod3wq8QiQxf2O0Vs6zLIuQnUkPUuC1Jm2d5pGm6-v-Pe2Yx2XtoUwy48kzpNYv-zCIdb6kfOkS6kd7qkxlb7YknQ8qqtGnEwPxbOwe5woSgRbOqVJcq2ySmoYUDBp7j_jryzkrT2J8xYqLPZ44VLYMwrLUkuIjqY1rPYHRpKD26xR_uMA4LB6tMwP7pVp1zjtTAO5rxJtMF_5Fa6YvYLZ-gENjB5P_uuzq2mDh8mOAqf56hYAbXWOkXnroh-OAwDDpsl_IR8rUMRfEQTkum2FGsBrertkSyF9P8wDLiT1o-eFbtuIKm_HAvR3Glz5iQmI-G3HXT6wIpfycJQzHbM0Ixg448cHPWlOgI_P7gJIdadJseKF9ix1-2MEKGukfh2L7reK0ipL-u4P1B53YG5QcfyZ4QDQC2VMygKc4k7zh6Pup0Yhh_QLy1uS1FWu4nnP6Y2ACPpVADPhc4ty1ozo9Lio2ZvEITaOUXiT0WXaaHg0fLy7s1-lYHInqTk8DN2_AjKmjlyGjeitNcFQAZnGFCeN2gYbT5R6cnABbkE89ukevqGYkw_Z17a08hpbbPgxbJxWH10p73snKld4yeMHzCTsRXsxPMXPmvatBNMv2vApVB2PIDh_551A-NNVcY2-DO5lFwZx7ixcBJM3Jivs2D7tbO_Kq1IoasJQPI2TlbOTPazMgh0uo16z37A3MJcJvblHUQd2CEaLIQ-PcPtV2g90NDMVoFF0xj5VmQp2QGNPz2jXzhoNcikq7zsW9UsLuGfxe2QZ6adrbJye4_p33atrJ-T6vReoeILLT9MkLQyzMDWdIimOGMml_oSKdt_FxYGfLwaD-fyhb9phSPm3y6hn3tXQwx8TWHns9M5WqgkPh92y7N2LCGjB1yEBuxLrH1rShK38ZpPeAlf5oODzVNiiw_-ZgtWU5zlI4hb52ZozC2uP8Z9bGkbT0n0R69CQSJdXhoq6t9Yi_mbNE5fJbbrMFzYqALY1f6UI3X1R1smnjgx13kY5bncpb3iPU4JOy5m5ji9A0TLhFBkCFm7_P1aQghIfxOBahfI-3vHgm_N1ge9hRqmS7HrPe1NHzdd00vjksD6vXIOdlHwlvsfydBvqxhsZMlitSxKwOoS33NqmWpsNAT-kRvzZLcV7E11Efs2KHsYuyw7AoxSX1phYDlurzf5FzFbTnAwzARh6Y4Aj7U7j49e50AGUL-ovNFQAFnU1F_3IXDVl12i_XrnL81bJ1GiVFBIHqOhhoe9eYcp7DXPw3oJCOn9EpCJ4rWAs_zpJYqp4Ftw9EN07ZLZMkynsIkXk4A0bj0xqEBsCsf7TV66ExYUwHICdTlJlpwar_5-R7XNa1SZ5XTTM-nVI7Mybj9Bu_M3gHsC4MMR8Ki2WNg_aZ7mPSyz-_RxtX7L8P7W-OcLN5V_ByUhOhSqw-Qp7eKttU9MS-hxTC3--BuIWGjlpjZesgAzUpD-ig7cdS7HstfbGBJC3wU1wrMbpBBimoNQP-ctjVvrsxT9jIxnOE7Xap68b0-twplcajhoAMihcfu6pu1BlJPWRL0_Sia_RVUs8PVNBKWGCNDvoAQPWlm7b75vg4LJ-GF2rNMVBrLNCyofR8r7S4mF_IFu9LBZnaGJrV0wZQPXQBHjeu0=",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          128
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "8a424bd01829aaa8cf359f44c4e9f3e992adac9151b034e86397ab656ffc4ed5"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 105,
+            "prompt_tokens": 1822,
+            "total_tokens": 1927,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 8,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 139,
+              "cached_tokens": 1680,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 139,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 139,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 8.6975e-05,
+        "timestamp": 1797108352.7507231
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<warning>\nThe output of your last command was too long.\nPlease try a different command that produces less output.\nIf you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.\nIf you're using grep or find and it produced too much output, you can use a more selective search pattern.\nIf you really need to see something from the full command's output, you can redirect output to a file and then search in that file.\n</warning><output_head>\n./scripts/gen_surface_types.py:62:            \"$defs/Tool/properties/inputSchema/properties/properties/additionalProperties\",\n./tests/interaction/_requirements.py:902:            \"A tool registered with a JSON Schema 2020-12 inputSchema (nested objects, $defs references) \"\n./tests/interaction/_requirements.py:908:        behavior=\"tools/list preserves inputSchema additionalProperties as registered.\",\n./tests/interaction/_requirements.py:912:        behavior=\"tools/list preserves inputSchema $defs as registered.\",\n./tests/interaction/_requirements.py:916:        behavior=\"tools/list preserves the inputSchema $schema dialect URI as registered.\",\n./tests/interaction/_requirements.py:931:        behavior=\"tools/list returns the registered tools with name, description, and inputSchema.\",\n./tests/interaction/_requirements.py:3286:            \"version string, or Mcp-Method/Mcp-Name/Mcp-Param-* headers).\"\n./tests/interaction/_requirements.py:3618:            \"inputSchema into an Mcp-Param-<name> header -- string as-is, integer as decimal, boolean as \"\n./tests/interaction/_requirements.py:3621:            \"a tool the client never listed emits no Mcp-Param-* headers.\"\n./tests/interaction/_modern_vocab.py:6:headers `Mcp-Method` / `Mcp-Name` / `Mcp-Param-*`. None of that may appear on a connection\n./tests/interaction/transports/test_legacy_wire.py:54:    `2026-07-28` literal, or `Mcp-Method` / `Mcp-Name` / `Mcp-Param-*` headers onto a connection\n./tests/interaction/transports/test_hosting_http_modern.py:479:    \"\"\"A tools/call mirrors the tool's `x-mcp-header` arguments into `Mcp-Param-*` headers.\n./tests/interaction/transports/test_hosting_http_modern.py:525:    \"\"\"A `tools/call` for a tool the client never listed carries no `Mcp-Param-*` headers.\n./tests/interaction/transports/test_hosting_http_modern.py:527:    The spec lets a client that lacks the tool's `inputSchema` send the request without custom headers.\n./tests/interaction/transports/test_hosting_http_modern.py:529:    implicit output-schema `list_tools` runs -- has no cached annotations and emits no `Mcp-Param-*` header.\n./tests/interaction/transports/test_hosting_http_modern.py:530:    The server validates `Mcp-Param-*` against its own catalog and rejects as the spec's scenario table\n./tests/interaction/transports/test_hosting_http_modern.py:564:    The tool is first listed with a valid annotation (so a call mirrors `Mcp-Param-Region`), then re-listed\n./tests/interaction/transports/test_hosting_http_modern.py:566:    by name carries no `Mcp-Param-*` header. Asserted at the wire, where the eviction is observable.\n./tests/interaction/lowlevel/test_tools.py:168:    \"\"\"A rich JSON Schema 2020-12 inputSchema reaches the client unchanged and the tool is callable.\n./tests/types/test_wire_frames.py:69:        '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ttlMs\":0,\"cacheScope\":\"private\",\"tools\":[{\"name\":\"echo\",\"inputSchema\":{\"type\":\"object\"}}],\"resultType\":\"complete\"}}'\n./tests/types/test_methods.py:490:        \"inputSchema\": {\"type\": \"object\", \"properties\": {\"arg\": True}},\n./tests/types/test_methods.py:498:    assert sieved[\"tools\"][0][\"inputSchema\"] == tool[\"inputSchema\"]\n./tests/types/test_methods.py:954:    \"\"\"`inputSchema` and nested `_meta` are open key-value bags; the sieve must not strip them.\"\"\"\n./tests/types/test_methods.py:957:    tool = {\"name\": \"echo\", \"inputSchema\": input_schema, \"_meta\": nested_meta}\n./tests/types/test_methods.py:959:    assert sieved[\"tools\"][0][\"inputSchema\"] == input_schema\n./tests/types/test_methods.py:982:    tool = {\"name\": \"echo\", \"inputSchema\": {\"type\": \"object\"}, \"unknownField\": 1}\n./tests/types/test_methods.py:984:    assert sieved == {\"tools\": [{\"name\": \"echo\", \"inputSchema\": {\"type\": \"object\"}}]}\n./tests/docs_src/test_header_parameters.py:52:    \"\"\"Both tutorials: `region` travels as `Mcp-Param-Region` and stays in the body; `title` is body only.\"\"\"\n./tests/docs_src/test_header_parameters.py:59:    \"\"\"tutorial001: the client's own request, replayed with a different `Mcp-Param-Region`, is a 400.\"\"\"\n./tests/docs_src/test_header_parameters.py:67:    \"\"\"tutorial001: before 2026-07-28 the same call succeeds and carries no `Mcp-Param-*` header.\"\"\"\n./tests/client/test_session.py:1837:    tool = {\"name\": \"t\", \"inputSchema\": {\"type\": \"object\"}, \"outputSchema\": output_schema}\n./tests/client/test_client_caching.py:874:    reader's stale arg-to-header map, or it would keep emitting Mcp-Param-* headers for `x`.\"\"\"\n./tests/server/test_streamable_http_modern.py:777:# --- Mcp-Param-* validation (SEP-2243 server half) -------------------------------\n./tests/server/test_streamable_http_modern.py:817:    \"\"\"A `Mcp-Param-*` header that agrees with the body argument after sentinel decoding dispatches normally.\"\"\"\n./tests/server/test_streamable_http_modern.py:857:    assert \"Mcp-Param-Region\" in error[\"message\"]\n./tests/server/test_streamable_http_modern.py:879:    \"\"\"Without a `tools/list` handler no annotations were ever advertised, so `Mcp-Param-*` hea\n</output_head>\n<elided_chars>\n3166 characters elided\n</elided_chars>\n<output_tail>\nouter\": {\"inner\": \"deep\"}}, {\"Mcp-Param-Inner\": \"other\"})\n./tests/shared/test_inbound.py:790:    assert validate_mcp_param_headers(schema, {\"flag\": True}, {\"Mcp-Param-Flag\": \"true\"}) is None\n./tests/shared/test_inbound.py:791:    assert validate_mcp_param_headers(schema, {\"flag\": False}, {\"Mcp-Param-Flag\": \"false\"}) is None\n./tests/shared/test_inbound.py:792:    rejection = validate_mcp_param_headers(schema, {\"flag\": True}, {\"Mcp-Param-Flag\": \"True\"})\n./tests/shared/test_inbound.py:818:    result = validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": body_value}, {\"Mcp-Param-N\": header})\n./tests/shared/test_inbound.py:828:        validate_mcp_param_headers(REGION_SCHEMA, {\"region\": {\"k\": \"v\"}}, {\"Mcp-Param-Region\": \"x\"}),\n./tests/shared/test_inbound.py:857:    headers = _RepeatedHeaders([(\"Mcp-Param-Region\", \"spoofed\"), (\"mcp-param-region\", \"eu\")])\n./tests/shared/test_inbound.py:859:    assert headers[\"Mcp-Param-Region\"] == \"spoofed\"\n./tests/shared/test_inbound.py:863:    noisy = _RepeatedHeaders([(\"Mcp-Param-Region\", \"eu\"), (\"Mcp-Param-Other\", \"a\"), (\"mcp-param-other\", \"b\")])\n./tests/shared/test_inbound.py:869:    rejection = validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 1}, {\"Mcp-Param-N\": \"1\" * 5000})\n./tests/shared/test_inbound.py:875:    assert validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.0}, {\"Mcp-Param-N\": \"42\"}) is None\n./tests/shared/test_inbound.py:876:    assert validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.0}, {\"Mcp-Param-N\": \"42.0\"}) is None\n./tests/shared/test_inbound.py:877:    assert_rejected(validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.0}, {\"Mcp-Param-N\": \"43\"}), HEADER_MISMATCH)\n./tests/shared/test_inbound.py:879:    assert validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.5}, {\"Mcp-Param-N\": \"42.5\"}) is None\n./tests/shared/test_inbound.py:901:    assert validate_mcp_param_headers(union_schema, {\"n\": 42}, {\"Mcp-Param-N\": \"999\"}) is None\n./tests/shared/test_inbound.py:908:    assert emitted == {\"Mcp-Param-N\": \"1e+16\"}\n./tests/shared/test_inbound.py:910:    assert_rejected(validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42}, {\"Mcp-Param-N\": \"1e2\"}), HEADER_MISMATCH)\n./tests/shared/test_inbound.py:916:    rejection = validate_mcp_param_headers(REGION_SCHEMA, {\"region\": huge}, {\"Mcp-Param-Region\": \"x\"})\n./tests/shared/test_inbound.py:931:    \"\"\"Repeated routing headers report case-insensitively; `Mcp-Param-*` or unrelated repeats are ignored.\"\"\"\n./tests/shared/test_inbound.py:937:    assert find_duplicated_routing_header([(\"Mcp-Name\", \"a\"), (\"Mcp-Param-X\", \"1\"), (\"Mcp-Param-X\", \"2\")]) is None\n./examples/servers/everything-server/mcp_everything_server/server.py:340:            description=\"Mirrored into the Mcp-Param-Region header\",\n./examples/servers/everything-server/mcp_everything_server/server.py:345:    \"\"\"Tests SEP-2243 Mcp-Param-* server-side validation.\n./examples/servers/everything-server/mcp_everything_server/server.py:569:# SEP-1613 / SEP-2106 JSON Schema 2020-12 fixture: a tool whose inputSchema carries\n./examples/servers/everything-server/mcp_everything_server/server.py:599:    \"\"\"Tests JSON Schema 2020-12 keyword preservation in tools/list (inputSchema installed below).\"\"\"\n./examples/stories/schema_validators/server.py:1:\"\"\"Four ways to type a tool parameter so MCPServer derives and enforces inputSchema.\"\"\"\n./examples/stories/schema_validators/server_lowlevel.py:1:\"\"\"Same four tools via lowlevel.Server \u2014 inputSchema is hand-written JSON Schema.\"\"\"\n./.github/actions/conformance/client.py:21:    json-schema-2020-12-preservation        - List tools, echo the focal inputSchema back verbatim\n./.github/actions/conformance/client.py:25:    http-custom-headers                     - Replay the harness's toolCalls (x-mcp-header -> Mcp-Param-*)\n./.github/actions/conformance/client.py:248:    The client never walks inputSchema or resolves $refs, so listing is enough (SEP-2106).\n./.github/actions/conformance/client.py:259:    \"\"\"List tools, then echo the focal tool's inputSchema back verbatim (SEP-1613 / SEP-2106).\n./.github/actions/conformance/client.py:335:    \"\"\"Minimal arguments satisfying a tool inputSchema's required list.\"\"\"\n./src/mcp/client/session.py:1068:        in the tool's input schema are mirrored into `Mcp-Param-*` request headers.\n./src/mcp/client/session.py:1112:        \"\"\"`Mcp-Param-*` headers for a `tools/call`, or empty when the tool was never listed.\"\"\"\n./src/mcp/client/session.py:1307:                # Cache the arg\u2192header map so a later tools/call mirrors it into Mcp-Param-* headers.\n./src/mcp/server/_streamable_http_modern.py:264:async def _tool_input_schema(\n./src/mcp/server/_streamable_http_modern.py:272:    \"\"\"Resolve `name`'s inputSchema from the server's own registered `tools/list` handler.\n./src/mcp/server/_streamable_http_modern.py:291:        logger.debug(\"Mcp-Param header validation skipped: the request envelope fails tools/list validation\")\n./src/mcp/server/_streamable_http_modern.py:310:                    return tool.get(\"inputSchema\")\n\n</output_tail>",
+      "extra": {
+        "raw_output": "./scripts/gen_surface_types.py:62:            \"$defs/Tool/properties/inputSchema/properties/properties/additionalProperties\",\n./tests/interaction/_requirements.py:902:            \"A tool registered with a JSON Schema 2020-12 inputSchema (nested objects, $defs references) \"\n./tests/interaction/_requirements.py:908:        behavior=\"tools/list preserves inputSchema additionalProperties as registered.\",\n./tests/interaction/_requirements.py:912:        behavior=\"tools/list preserves inputSchema $defs as registered.\",\n./tests/interaction/_requirements.py:916:        behavior=\"tools/list preserves the inputSchema $schema dialect URI as registered.\",\n./tests/interaction/_requirements.py:931:        behavior=\"tools/list returns the registered tools with name, description, and inputSchema.\",\n./tests/interaction/_requirements.py:3286:            \"version string, or Mcp-Method/Mcp-Name/Mcp-Param-* headers).\"\n./tests/interaction/_requirements.py:3618:            \"inputSchema into an Mcp-Param-<name> header -- string as-is, integer as decimal, boolean as \"\n./tests/interaction/_requirements.py:3621:            \"a tool the client never listed emits no Mcp-Param-* headers.\"\n./tests/interaction/_modern_vocab.py:6:headers `Mcp-Method` / `Mcp-Name` / `Mcp-Param-*`. None of that may appear on a connection\n./tests/interaction/transports/test_legacy_wire.py:54:    `2026-07-28` literal, or `Mcp-Method` / `Mcp-Name` / `Mcp-Param-*` headers onto a connection\n./tests/interaction/transports/test_hosting_http_modern.py:479:    \"\"\"A tools/call mirrors the tool's `x-mcp-header` arguments into `Mcp-Param-*` headers.\n./tests/interaction/transports/test_hosting_http_modern.py:525:    \"\"\"A `tools/call` for a tool the client never listed carries no `Mcp-Param-*` headers.\n./tests/interaction/transports/test_hosting_http_modern.py:527:    The spec lets a client that lacks the tool's `inputSchema` send the request without custom headers.\n./tests/interaction/transports/test_hosting_http_modern.py:529:    implicit output-schema `list_tools` runs -- has no cached annotations and emits no `Mcp-Param-*` header.\n./tests/interaction/transports/test_hosting_http_modern.py:530:    The server validates `Mcp-Param-*` against its own catalog and rejects as the spec's scenario table\n./tests/interaction/transports/test_hosting_http_modern.py:564:    The tool is first listed with a valid annotation (so a call mirrors `Mcp-Param-Region`), then re-listed\n./tests/interaction/transports/test_hosting_http_modern.py:566:    by name carries no `Mcp-Param-*` header. Asserted at the wire, where the eviction is observable.\n./tests/interaction/lowlevel/test_tools.py:168:    \"\"\"A rich JSON Schema 2020-12 inputSchema reaches the client unchanged and the tool is callable.\n./tests/types/test_wire_frames.py:69:        '{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ttlMs\":0,\"cacheScope\":\"private\",\"tools\":[{\"name\":\"echo\",\"inputSchema\":{\"type\":\"object\"}}],\"resultType\":\"complete\"}}'\n./tests/types/test_methods.py:490:        \"inputSchema\": {\"type\": \"object\", \"properties\": {\"arg\": True}},\n./tests/types/test_methods.py:498:    assert sieved[\"tools\"][0][\"inputSchema\"] == tool[\"inputSchema\"]\n./tests/types/test_methods.py:954:    \"\"\"`inputSchema` and nested `_meta` are open key-value bags; the sieve must not strip them.\"\"\"\n./tests/types/test_methods.py:957:    tool = {\"name\": \"echo\", \"inputSchema\": input_schema, \"_meta\": nested_meta}\n./tests/types/test_methods.py:959:    assert sieved[\"tools\"][0][\"inputSchema\"] == input_schema\n./tests/types/test_methods.py:982:    tool = {\"name\": \"echo\", \"inputSchema\": {\"type\": \"object\"}, \"unknownField\": 1}\n./tests/types/test_methods.py:984:    assert sieved == {\"tools\": [{\"name\": \"echo\", \"inputSchema\": {\"type\": \"object\"}}]}\n./tests/docs_src/test_header_parameters.py:52:    \"\"\"Both tutorials: `region` travels as `Mcp-Param-Region` and stays in the body; `title` is body only.\"\"\"\n./tests/docs_src/test_header_parameters.py:59:    \"\"\"tutorial001: the client's own request, replayed with a different `Mcp-Param-Region`, is a 400.\"\"\"\n./tests/docs_src/test_header_parameters.py:67:    \"\"\"tutorial001: before 2026-07-28 the same call succeeds and carries no `Mcp-Param-*` header.\"\"\"\n./tests/client/test_session.py:1837:    tool = {\"name\": \"t\", \"inputSchema\": {\"type\": \"object\"}, \"outputSchema\": output_schema}\n./tests/client/test_client_caching.py:874:    reader's stale arg-to-header map, or it would keep emitting Mcp-Param-* headers for `x`.\"\"\"\n./tests/server/test_streamable_http_modern.py:777:# --- Mcp-Param-* validation (SEP-2243 server half) -------------------------------\n./tests/server/test_streamable_http_modern.py:817:    \"\"\"A `Mcp-Param-*` header that agrees with the body argument after sentinel decoding dispatches normally.\"\"\"\n./tests/server/test_streamable_http_modern.py:857:    assert \"Mcp-Param-Region\" in error[\"message\"]\n./tests/server/test_streamable_http_modern.py:879:    \"\"\"Without a `tools/list` handler no annotations were ever advertised, so `Mcp-Param-*` headers are ignored.\"\"\"\n./tests/server/test_streamable_http_modern.py:921:    assert \"Mcp-Param header validation skipped: the tools/list listing failed\" in caplog.text\n./tests/server/test_streamable_http_modern.py:1108:    assert \"Mcp-Param header validation skipped: the tools/list listing failed\" in caplog.text\n./tests/server/test_streamable_http_modern.py:1138:    assert \"Mcp-Param header validation skipped: the tools/list listing failed\" in caplog.text\n./tests/server/test_runner.py:889:    assert result == {\"tools\": [{\"name\": \"t\", \"inputSchema\": {\"type\": \"object\"}}]}\n./tests/server/test_runner.py:909:    assert result == {\"tools\": [{\"name\": \"t\", \"inputSchema\": {\"type\": \"object\"}}]}\n./tests/test_types.py:330:    \"\"\"Verify that JSON Schema 2020-12 keywords are preserved in Tool.inputSchema.\n./tests/test_types.py:361:    assert serialized[\"inputSchema\"][\"$schema\"] == \"https://json-schema.org/draft/2020-12/schema\"\n./tests/test_types.py:362:    assert \"$defs\" in serialized[\"inputSchema\"]\n./tests/test_types.py:363:    assert serialized[\"inputSchema\"][\"additionalProperties\"] is False\n./tests/test_types.py:373:                \"inputSchema\": {\n./tests/shared/test_inbound.py:626:    \"\"\"String verbatim, integer as decimal, boolean as lowercase `true`/`false`, header named `Mcp-Param-<token>`.\"\"\"\n./tests/shared/test_inbound.py:630:        \"Mcp-Param-Region\": \"us-west1\",\n./tests/shared/test_inbound.py:631:        \"Mcp-Param-Priority\": \"42\",\n./tests/shared/test_inbound.py:632:        \"Mcp-Param-Verbose\": \"false\",\n./tests/shared/test_inbound.py:633:        \"Mcp-Param-Debug\": \"true\",\n./tests/shared/test_inbound.py:649:    assert mcp_param_headers({(\"v\",): \"Val\"}, {\"v\": value}) == {\"Mcp-Param-Val\": encoded}\n./tests/shared/test_inbound.py:655:    assert mcp_param_headers(header_map, {\"present\": \"x\", \"nulled\": None}) == {\"Mcp-Param-Present\": \"x\"}\n./tests/shared/test_inbound.py:661:    assert headers == {\"Mcp-Param-Inner\": \"deep\"}\n./tests/shared/test_inbound.py:691:    assert validate_mcp_param_headers(REGION_SCHEMA, {\"region\": argument}, {\"Mcp-Param-Region\": header}) is None\n./tests/shared/test_inbound.py:706:        validate_mcp_param_headers(REGION_SCHEMA, {\"region\": \"Hello\"}, {\"Mcp-Param-Region\": header}),\n./tests/shared/test_inbound.py:729:        validate_mcp_param_headers(REGION_SCHEMA, arguments, {\"Mcp-Param-Region\": \"eu\"}), HEADER_MISMATCH\n./tests/shared/test_inbound.py:736:        validate_mcp_param_headers(REGION_SCHEMA, {\"region\": \"us\"}, {\"Mcp-Param-Region\": \"eu\"}), HEADER_MISMATCH\n./tests/shared/test_inbound.py:755:    \"\"\"Spec: an undeclared `Mcp-Param-*` header is unrecognized \u2014 forwarded and ignored, never a failure.\"\"\"\n./tests/shared/test_inbound.py:756:    headers = {\"Mcp-Param-Region\": \"eu\", \"Mcp-Param-Undeclared\": \"=?base64?not even base64?=\"}\n./tests/shared/test_inbound.py:770:    assert validate_mcp_param_headers(invalid, {\"region\": \"us\"}, {\"Mcp-Param-Region\": \"eu\"}) is None\n./tests/shared/test_inbound.py:781:    assert validate_mcp_param_headers(schema, {\"outer\": {\"inner\": \"deep\"}}, {\"Mcp-Param-Inner\": \"deep\"}) is None\n./tests/shared/test_inbound.py:782:    rejection = validate_mcp_param_headers(schema, {\"outer\": {\"inner\": \"deep\"}}, {\"Mcp-Param-Inner\": \"other\"})\n./tests/shared/test_inbound.py:790:    assert validate_mcp_param_headers(schema, {\"flag\": True}, {\"Mcp-Param-Flag\": \"true\"}) is None\n./tests/shared/test_inbound.py:791:    assert validate_mcp_param_headers(schema, {\"flag\": False}, {\"Mcp-Param-Flag\": \"false\"}) is None\n./tests/shared/test_inbound.py:792:    rejection = validate_mcp_param_headers(schema, {\"flag\": True}, {\"Mcp-Param-Flag\": \"True\"})\n./tests/shared/test_inbound.py:818:    result = validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": body_value}, {\"Mcp-Param-N\": header})\n./tests/shared/test_inbound.py:828:        validate_mcp_param_headers(REGION_SCHEMA, {\"region\": {\"k\": \"v\"}}, {\"Mcp-Param-Region\": \"x\"}),\n./tests/shared/test_inbound.py:857:    headers = _RepeatedHeaders([(\"Mcp-Param-Region\", \"spoofed\"), (\"mcp-param-region\", \"eu\")])\n./tests/shared/test_inbound.py:859:    assert headers[\"Mcp-Param-Region\"] == \"spoofed\"\n./tests/shared/test_inbound.py:863:    noisy = _RepeatedHeaders([(\"Mcp-Param-Region\", \"eu\"), (\"Mcp-Param-Other\", \"a\"), (\"mcp-param-other\", \"b\")])\n./tests/shared/test_inbound.py:869:    rejection = validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 1}, {\"Mcp-Param-N\": \"1\" * 5000})\n./tests/shared/test_inbound.py:875:    assert validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.0}, {\"Mcp-Param-N\": \"42\"}) is None\n./tests/shared/test_inbound.py:876:    assert validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.0}, {\"Mcp-Param-N\": \"42.0\"}) is None\n./tests/shared/test_inbound.py:877:    assert_rejected(validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.0}, {\"Mcp-Param-N\": \"43\"}), HEADER_MISMATCH)\n./tests/shared/test_inbound.py:879:    assert validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42.5}, {\"Mcp-Param-N\": \"42.5\"}) is None\n./tests/shared/test_inbound.py:901:    assert validate_mcp_param_headers(union_schema, {\"n\": 42}, {\"Mcp-Param-N\": \"999\"}) is None\n./tests/shared/test_inbound.py:908:    assert emitted == {\"Mcp-Param-N\": \"1e+16\"}\n./tests/shared/test_inbound.py:910:    assert_rejected(validate_mcp_param_headers(INTEGER_SCHEMA, {\"n\": 42}, {\"Mcp-Param-N\": \"1e2\"}), HEADER_MISMATCH)\n./tests/shared/test_inbound.py:916:    rejection = validate_mcp_param_headers(REGION_SCHEMA, {\"region\": huge}, {\"Mcp-Param-Region\": \"x\"})\n./tests/shared/test_inbound.py:931:    \"\"\"Repeated routing headers report case-insensitively; `Mcp-Param-*` or unrelated repeats are ignored.\"\"\"\n./tests/shared/test_inbound.py:937:    assert find_duplicated_routing_header([(\"Mcp-Name\", \"a\"), (\"Mcp-Param-X\", \"1\"), (\"Mcp-Param-X\", \"2\")]) is None\n./examples/servers/everything-server/mcp_everything_server/server.py:340:            description=\"Mirrored into the Mcp-Param-Region header\",\n./examples/servers/everything-server/mcp_everything_server/server.py:345:    \"\"\"Tests SEP-2243 Mcp-Param-* server-side validation.\n./examples/servers/everything-server/mcp_everything_server/server.py:569:# SEP-1613 / SEP-2106 JSON Schema 2020-12 fixture: a tool whose inputSchema carries\n./examples/servers/everything-server/mcp_everything_server/server.py:599:    \"\"\"Tests JSON Schema 2020-12 keyword preservation in tools/list (inputSchema installed below).\"\"\"\n./examples/stories/schema_validators/server.py:1:\"\"\"Four ways to type a tool parameter so MCPServer derives and enforces inputSchema.\"\"\"\n./examples/stories/schema_validators/server_lowlevel.py:1:\"\"\"Same four tools via lowlevel.Server \u2014 inputSchema is hand-written JSON Schema.\"\"\"\n./.github/actions/conformance/client.py:21:    json-schema-2020-12-preservation        - List tools, echo the focal inputSchema back verbatim\n./.github/actions/conformance/client.py:25:    http-custom-headers                     - Replay the harness's toolCalls (x-mcp-header -> Mcp-Param-*)\n./.github/actions/conformance/client.py:248:    The client never walks inputSchema or resolves $refs, so listing is enough (SEP-2106).\n./.github/actions/conformance/client.py:259:    \"\"\"List tools, then echo the focal tool's inputSchema back verbatim (SEP-1613 / SEP-2106).\n./.github/actions/conformance/client.py:335:    \"\"\"Minimal arguments satisfying a tool inputSchema's required list.\"\"\"\n./src/mcp/client/session.py:1068:        in the tool's input schema are mirrored into `Mcp-Param-*` request headers.\n./src/mcp/client/session.py:1112:        \"\"\"`Mcp-Param-*` headers for a `tools/call`, or empty when the tool was never listed.\"\"\"\n./src/mcp/client/session.py:1307:                # Cache the arg\u2192header map so a later tools/call mirrors it into Mcp-Param-* headers.\n./src/mcp/server/_streamable_http_modern.py:264:async def _tool_input_schema(\n./src/mcp/server/_streamable_http_modern.py:272:    \"\"\"Resolve `name`'s inputSchema from the server's own registered `tools/list` handler.\n./src/mcp/server/_streamable_http_modern.py:291:        logger.debug(\"Mcp-Param header validation skipped: the request envelope fails tools/list validation\")\n./src/mcp/server/_streamable_http_modern.py:310:                    return tool.get(\"inputSchema\")\n",
+        "returncode": 0,
+        "timestamp": 1797108352.910794,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_e92139a261ba4b71917c7cff5b9e7477",
+      "role": "tool"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"sed -n '220,340p' src/mcp/server/_streamable_http_modern.py; grep -n '_mcp_param_rejection\\\\|_tool_input_schema' src/mcp/server/_streamable_http_modern.py\"}",
+            "name": "bash"
+          },
+          "id": "call_M24J1hh5dPACSG3pgACzVQIQ",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "c110ef93c7623715dcc0719abc4961b637e47b512c2c9aff7f202523130806a6"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "sed -n '220,340p' src/mcp/server/_streamable_http_modern.py; grep -n '_mcp_param_rejection\\|_tool_input_schema' src/mcp/server/_streamable_http_modern.py",
+            "tool_call_id": "call_M24J1hh5dPACSG3pgACzVQIQ"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db280f9d087d2b7b37f97b4ebce60",
+          "created": 1797108352,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"sed -n '220,340p' src/mcp/server/_streamable_http_modern.py; grep -n '_mcp_param_rejection\\\\|_tool_input_schema' src/mcp/server/_streamable_http_modern.py\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_M24J1hh5dPACSG3pgACzVQIQ",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "c110ef93c7623715dcc0719abc4961b637e47b512c2c9aff7f202523130806a6"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 65,
+            "prompt_tokens": 4737,
+            "total_tokens": 4802,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 2915,
+              "cached_tokens": 1819,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 2915,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 2915,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000415365,
+        "timestamp": 1797108354.549514
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n    return isinstance(decoded, dict) and \"id\" not in decoded\n\n\nasync def _acknowledge_notification(\n    decoded: dict[str, Any],\n    request: Request,\n    scope: Scope,\n    receive: Receive,\n    send: Send,\n) -> None:\n    \"\"\"Answer an id-less POST body: `202` for a notification at a served version, a rejection otherwise.\n\n    Streamable-http \u00a7Sending Messages item 5 lets a server accept (202, no\n    body) or refuse (4xx) a notification POST; this entry accepts and drops.\n    The 2026-07-28 core protocol defines no client-to-server notifications over\n    HTTP (a client cancels by closing the response stream) and a per-request\n    entry holds no cross-request state for one to act on \u2014 honouring a posted\n    `notifications/cancelled` by client-chosen request id would let one\n    anonymous caller cancel another's work \u2014 but clients in the field still\n    POST them, and notifications are fire-and-forget, so they are acknowledged\n    as the handshake-era transport does rather than answered with an error\n    nobody reads. Header requirements for notification POSTs are undefined at\n    this revision; only the routing header that brought the POST here is\n    checked, so a version this entry does not serve is told so, as a request is.\n    \"\"\"\n    try:\n        notification = JSONRPCNotification.model_validate(decoded)\n    except ValidationError:\n        await _write(_INVALID_BODY, scope, receive, send)\n        return\n    requested = request.headers.get(MCP_PROTOCOL_VERSION_HEADER, \"\")\n    if (unsupported := unsupported_protocol_version_rejection(requested)) is not None:\n        await _write_rejection(unsupported, None, scope, receive, send)\n        return\n    logger.debug(\"acknowledged and dropped client notification %s at %s\", notification.method, requested)\n    await Response(status_code=202)(scope, receive, send)\n\n\n_MCP_PARAM_PREFIX_LOWER: Final = MCP_PARAM_HEADER_PREFIX.lower()\n\n_MCP_PARAM_LIST_PAGE_CAP: Final = 100\n\"\"\"Page cap for the schema-resolving tools/list walk: a buggy paginator degrades to a logged skip, not a hang.\"\"\"\n\n\nasync def _tool_input_schema(\n    app: Server[Any],\n    request: Request,\n    request_id: RequestId,\n    verdict: InboundModernRoute,\n    lifespan_state: Any,\n    name: str,\n) -> Any | None:\n    \"\"\"Resolve `name`'s inputSchema from the server's own registered `tools/list` handler.\n\n    The listing runs through the normal `serve_one` path, so a visibility-scoped\n    catalog yields exactly what *this* caller was advertised. Returns None\n    (caller skips validation) when the listing fails or never advertises the tool.\n    \"\"\"\n    meta = {\n        PROTOCOL_VERSION_META_KEY: verdict.protocol_version,\n        CLIENT_CAPABILITIES_META_KEY: verdict.client_capabilities,\n    }\n    if verdict.client_info is not None:\n        # Optional key: a conforming pair-only caller omits it rather than sending null.\n        meta[CLIENT_INFO_META_KEY] = verdict.client_info\n    list_params: dict[str, Any] = {\"_meta\": meta}\n    try:\n        _methods.validate_client_request(\"tools/list\", verdict.protocol_version, list_params)\n    except ValidationError:\n        # Client-fault envelope: the real dispatch produces the INVALID_PARAMS\n        # reply, and anything above a debug line would let clients flood the log.\n        logger.debug(\"Mcp-Param header validation skipped: the request envelope fails tools/list validation\")\n        return None\n    seen_cursors: set[str] = set()\n    dctx = _SingleExchangeDispatchContext(\n        transport=TransportContext(kind=\"streamable-http\", can_send_request=False, headers=request.headers),\n        request_id=request_id,\n        message_metadata=ServerMessageMetadata(request_context=request),\n    )\n    for _ in range(_MCP_PARAM_LIST_PAGE_CAP):\n        # Fresh Connection per page: serve_one tears down the connection's exit stack on the way out.\n        connection = Connection.from_envelope(\n            verdict.protocol_version, verdict.client_info, verdict.client_capabilities\n        )\n        try:\n            result = await serve_one(\n                app, dctx, \"tools/list\", list_params, connection=connection, lifespan_state=lifespan_state\n            )\n            for tool in result.get(\"tools\", []):\n                if tool.get(\"name\") == name:\n                    return tool.get(\"inputSchema\")\n            cursor = result.get(\"nextCursor\")\n        except Exception:\n            # Fail-open boundary by design: header validation must never break a\n            # working call path. Loud, precisely because the skip is fail-open.\n            logger.exception(\"Mcp-Param header validation skipped: the tools/list listing failed\")\n            return None\n        if not isinstance(cursor, str):\n            # Listing exhausted without advertising `name`; dispatch owns rejecting an unknown tool.\n            return None\n        if cursor in seen_cursors:\n            logger.warning(\"Mcp-Param header validation skipped: the tools/list handler returned a cursor cycle\")\n            return None\n        seen_cursors.add(cursor)\n        list_params = {\"_meta\": meta, \"cursor\": cursor}\n    logger.warning(\n        \"Mcp-Param header validation skipped: tools/list pagination did not terminate within %d pages\",\n        _MCP_PARAM_LIST_PAGE_CAP,\n    )\n    return None\n\n\nasync def _mcp_param_rejection(\n    app: Server[Any],\n    request: Request,\n    req: JSONRPCRequest,\n    verdict: InboundModernRoute,\n    lifespan_state: Any,\n) -> InboundLadderRejection | None:\n    \"\"\"Validate a `tools/call` request's `Mcp-Param-*` headers against the called tool's schema.\n\n264:async def _tool_input_schema(\n332:async def _mcp_param_rejection(\n359:    input_schema = await _tool_input_schema(app, request, req.id, verdict, lifespan_state, name)\n438:    mcp_param_rejection = await _mcp_param_rejection(app, request, req, verdict, lifespan_state)\n</output>",
+      "extra": {
+        "raw_output": "    return isinstance(decoded, dict) and \"id\" not in decoded\n\n\nasync def _acknowledge_notification(\n    decoded: dict[str, Any],\n    request: Request,\n    scope: Scope,\n    receive: Receive,\n    send: Send,\n) -> None:\n    \"\"\"Answer an id-less POST body: `202` for a notification at a served version, a rejection otherwise.\n\n    Streamable-http \u00a7Sending Messages item 5 lets a server accept (202, no\n    body) or refuse (4xx) a notification POST; this entry accepts and drops.\n    The 2026-07-28 core protocol defines no client-to-server notifications over\n    HTTP (a client cancels by closing the response stream) and a per-request\n    entry holds no cross-request state for one to act on \u2014 honouring a posted\n    `notifications/cancelled` by client-chosen request id would let one\n    anonymous caller cancel another's work \u2014 but clients in the field still\n    POST them, and notifications are fire-and-forget, so they are acknowledged\n    as the handshake-era transport does rather than answered with an error\n    nobody reads. Header requirements for notification POSTs are undefined at\n    this revision; only the routing header that brought the POST here is\n    checked, so a version this entry does not serve is told so, as a request is.\n    \"\"\"\n    try:\n        notification = JSONRPCNotification.model_validate(decoded)\n    except ValidationError:\n        await _write(_INVALID_BODY, scope, receive, send)\n        return\n    requested = request.headers.get(MCP_PROTOCOL_VERSION_HEADER, \"\")\n    if (unsupported := unsupported_protocol_version_rejection(requested)) is not None:\n        await _write_rejection(unsupported, None, scope, receive, send)\n        return\n    logger.debug(\"acknowledged and dropped client notification %s at %s\", notification.method, requested)\n    await Response(status_code=202)(scope, receive, send)\n\n\n_MCP_PARAM_PREFIX_LOWER: Final = MCP_PARAM_HEADER_PREFIX.lower()\n\n_MCP_PARAM_LIST_PAGE_CAP: Final = 100\n\"\"\"Page cap for the schema-resolving tools/list walk: a buggy paginator degrades to a logged skip, not a hang.\"\"\"\n\n\nasync def _tool_input_schema(\n    app: Server[Any],\n    request: Request,\n    request_id: RequestId,\n    verdict: InboundModernRoute,\n    lifespan_state: Any,\n    name: str,\n) -> Any | None:\n    \"\"\"Resolve `name`'s inputSchema from the server's own registered `tools/list` handler.\n\n    The listing runs through the normal `serve_one` path, so a visibility-scoped\n    catalog yields exactly what *this* caller was advertised. Returns None\n    (caller skips validation) when the listing fails or never advertises the tool.\n    \"\"\"\n    meta = {\n        PROTOCOL_VERSION_META_KEY: verdict.protocol_version,\n        CLIENT_CAPABILITIES_META_KEY: verdict.client_capabilities,\n    }\n    if verdict.client_info is not None:\n        # Optional key: a conforming pair-only caller omits it rather than sending null.\n        meta[CLIENT_INFO_META_KEY] = verdict.client_info\n    list_params: dict[str, Any] = {\"_meta\": meta}\n    try:\n        _methods.validate_client_request(\"tools/list\", verdict.protocol_version, list_params)\n    except ValidationError:\n        # Client-fault envelope: the real dispatch produces the INVALID_PARAMS\n        # reply, and anything above a debug line would let clients flood the log.\n        logger.debug(\"Mcp-Param header validation skipped: the request envelope fails tools/list validation\")\n        return None\n    seen_cursors: set[str] = set()\n    dctx = _SingleExchangeDispatchContext(\n        transport=TransportContext(kind=\"streamable-http\", can_send_request=False, headers=request.headers),\n        request_id=request_id,\n        message_metadata=ServerMessageMetadata(request_context=request),\n    )\n    for _ in range(_MCP_PARAM_LIST_PAGE_CAP):\n        # Fresh Connection per page: serve_one tears down the connection's exit stack on the way out.\n        connection = Connection.from_envelope(\n            verdict.protocol_version, verdict.client_info, verdict.client_capabilities\n        )\n        try:\n            result = await serve_one(\n                app, dctx, \"tools/list\", list_params, connection=connection, lifespan_state=lifespan_state\n            )\n            for tool in result.get(\"tools\", []):\n                if tool.get(\"name\") == name:\n                    return tool.get(\"inputSchema\")\n            cursor = result.get(\"nextCursor\")\n        except Exception:\n            # Fail-open boundary by design: header validation must never break a\n            # working call path. Loud, precisely because the skip is fail-open.\n            logger.exception(\"Mcp-Param header validation skipped: the tools/list listing failed\")\n            return None\n        if not isinstance(cursor, str):\n            # Listing exhausted without advertising `name`; dispatch owns rejecting an unknown tool.\n            return None\n        if cursor in seen_cursors:\n            logger.warning(\"Mcp-Param header validation skipped: the tools/list handler returned a cursor cycle\")\n            return None\n        seen_cursors.add(cursor)\n        list_params = {\"_meta\": meta, \"cursor\": cursor}\n    logger.warning(\n        \"Mcp-Param header validation skipped: tools/list pagination did not terminate within %d pages\",\n        _MCP_PARAM_LIST_PAGE_CAP,\n    )\n    return None\n\n\nasync def _mcp_param_rejection(\n    app: Server[Any],\n    request: Request,\n    req: JSONRPCRequest,\n    verdict: InboundModernRoute,\n    lifespan_state: Any,\n) -> InboundLadderRejection | None:\n    \"\"\"Validate a `tools/call` request's `Mcp-Param-*` headers against the called tool's schema.\n\n264:async def _tool_input_schema(\n332:async def _mcp_param_rejection(\n359:    input_schema = await _tool_input_schema(app, request, req.id, verdict, lifespan_state, name)\n438:    mcp_param_rejection = await _mcp_param_rejection(app, request, req, verdict, lifespan_state)\n",
+        "returncode": 0,
+        "timestamp": 1797108354.6840162,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_M24J1hh5dPACSG3pgACzVQIQ",
+      "role": "tool"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"sed -n '332,380p' src/mcp/server/_streamable_http_modern.py; grep -R -n 'list_tools' src/mcp/server/lowlevel/server.py | head -30; grep -n 'on_list_tools\\\\|list_tools' src/mcp/server/lowlevel/server.py | head -40\"}",
+            "name": "bash"
+          },
+          "id": "call_sYmlQAGYqBTJcLyamCcCq8fd",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "f8a9ac51f71b553c78685c02f59f1831954dc06a708988d54905dec24aa054c1"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "sed -n '332,380p' src/mcp/server/_streamable_http_modern.py; grep -R -n 'list_tools' src/mcp/server/lowlevel/server.py | head -30; grep -n 'on_list_tools\\|list_tools' src/mcp/server/lowlevel/server.py | head -40",
+            "tool_call_id": "call_sYmlQAGYqBTJcLyamCcCq8fd"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db282c15087d29a7b752e86a74e87",
+          "created": 1797108354,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"sed -n '332,380p' src/mcp/server/_streamable_http_modern.py; grep -R -n 'list_tools' src/mcp/server/lowlevel/server.py | head -30; grep -n 'on_list_tools\\\\|list_tools' src/mcp/server/lowlevel/server.py | head -40\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_sYmlQAGYqBTJcLyamCcCq8fd",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "f8a9ac51f71b553c78685c02f59f1831954dc06a708988d54905dec24aa054c1"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 86,
+            "prompt_tokens": 6106,
+            "total_tokens": 6192,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 1369,
+              "cached_tokens": 4734,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 1369,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 1369,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000261765,
+        "timestamp": 1797108356.4307919
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\nasync def _mcp_param_rejection(\n    app: Server[Any],\n    request: Request,\n    req: JSONRPCRequest,\n    verdict: InboundModernRoute,\n    lifespan_state: Any,\n) -> InboundLadderRejection | None:\n    \"\"\"Validate a `tools/call` request's `Mcp-Param-*` headers against the called tool's schema.\n\n    Runs pre-dispatch, before any SSE machinery, so a rejection is always a\n    plain `application/json` 400 (the spec's MUST). With no `tools/list` handler\n    the catalog is undiscoverable and there is no recognized header to validate.\n    \"\"\"\n    if req.method != \"tools/call\" or app.get_request_handler(\"tools/list\") is None:\n        return None\n    params = req.params or {}\n    name = params.get(\"name\")\n    if not isinstance(name, str):\n        return None\n    raw_arguments = params.get(\"arguments\")\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\n        return None\n    arguments: Mapping[str, Any] = cast(\"Mapping[str, Any]\", raw_arguments) if raw_arguments is not None else {}\n    # ASGI guarantees lowercase header names, so no case-folding here.\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\n        return None\n    input_schema = await _tool_input_schema(app, request, req.id, verdict, lifespan_state, name)\n    if input_schema is None:\n        return None\n    return validate_mcp_param_headers(input_schema, arguments, request.headers)\n\n\nasync def handle_modern_request(\n    app: Server[Any],\n    security_settings: TransportSecuritySettings | None,\n    json_response: bool,\n    lifespan_state: Any,\n    scope: Scope,\n    receive: Receive,\n    send: Send,\n) -> None:\n    \"\"\"ASGI handler for a single stateless-era POST.\n\n    Called from `StreamableHTTPSessionManager.handle_request` when the\n    `MCP-Protocol-Version` header names a modern revision; the manager enters\n    `app.lifespan` once at startup and passes the state in. Never sets\n    `Mcp-Session-Id`.\n    \"\"\"\n9:   async def my_list_tools(ctx, params):\n18:       on_list_tools=my_list_tools,\n147:        on_list_tools: Callable[\n230:        on_list_tools: Callable[\n322:        on_list_tools: Callable[\n458:            (\"tools/list\", types.PaginatedRequestParams, on_list_tools),\n9:   async def my_list_tools(ctx, params):\n18:       on_list_tools=my_list_tools,\n147:        on_list_tools: Callable[\n230:        on_list_tools: Callable[\n322:        on_list_tools: Callable[\n458:            (\"tools/list\", types.PaginatedRequestParams, on_list_tools),\n</output>",
+      "extra": {
+        "raw_output": "async def _mcp_param_rejection(\n    app: Server[Any],\n    request: Request,\n    req: JSONRPCRequest,\n    verdict: InboundModernRoute,\n    lifespan_state: Any,\n) -> InboundLadderRejection | None:\n    \"\"\"Validate a `tools/call` request's `Mcp-Param-*` headers against the called tool's schema.\n\n    Runs pre-dispatch, before any SSE machinery, so a rejection is always a\n    plain `application/json` 400 (the spec's MUST). With no `tools/list` handler\n    the catalog is undiscoverable and there is no recognized header to validate.\n    \"\"\"\n    if req.method != \"tools/call\" or app.get_request_handler(\"tools/list\") is None:\n        return None\n    params = req.params or {}\n    name = params.get(\"name\")\n    if not isinstance(name, str):\n        return None\n    raw_arguments = params.get(\"arguments\")\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\n        return None\n    arguments: Mapping[str, Any] = cast(\"Mapping[str, Any]\", raw_arguments) if raw_arguments is not None else {}\n    # ASGI guarantees lowercase header names, so no case-folding here.\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\n        return None\n    input_schema = await _tool_input_schema(app, request, req.id, verdict, lifespan_state, name)\n    if input_schema is None:\n        return None\n    return validate_mcp_param_headers(input_schema, arguments, request.headers)\n\n\nasync def handle_modern_request(\n    app: Server[Any],\n    security_settings: TransportSecuritySettings | None,\n    json_response: bool,\n    lifespan_state: Any,\n    scope: Scope,\n    receive: Receive,\n    send: Send,\n) -> None:\n    \"\"\"ASGI handler for a single stateless-era POST.\n\n    Called from `StreamableHTTPSessionManager.handle_request` when the\n    `MCP-Protocol-Version` header names a modern revision; the manager enters\n    `app.lifespan` once at startup and passes the state in. Never sets\n    `Mcp-Session-Id`.\n    \"\"\"\n9:   async def my_list_tools(ctx, params):\n18:       on_list_tools=my_list_tools,\n147:        on_list_tools: Callable[\n230:        on_list_tools: Callable[\n322:        on_list_tools: Callable[\n458:            (\"tools/list\", types.PaginatedRequestParams, on_list_tools),\n9:   async def my_list_tools(ctx, params):\n18:       on_list_tools=my_list_tools,\n147:        on_list_tools: Callable[\n230:        on_list_tools: Callable[\n322:        on_list_tools: Callable[\n458:            (\"tools/list\", types.PaginatedRequestParams, on_list_tools),\n",
+        "returncode": 0,
+        "timestamp": 1797108356.590121,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_sYmlQAGYqBTJcLyamCcCq8fd",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The current guard still lists whenever arguments are nonempty, even if the request contains no `Mcp-Param-*` headers. Validation only detects disagreement between a mirrored header and its body argument; without such a header there is nothing to validate. I\u2019ll narrow the guard to requests that actually carry one of those headers, eliminating the listing for normal calls while retaining validation when header validation is relevant.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"grep -R -n 'MCP_PARAM_HEADER_PREFIX' src/mcp\"}",
+            "name": "bash"
+          },
+          "id": "call_RpLO2iOlO4YHaNTbApQUSlSO",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_0c76d4a83d5cb857006b1db2853e7887d291efff316da30c30",
+          "encrypted_content": "gAAAAABrHbKH2Jh-3P_EY2GkbVWaKst3ebQkpALLdmiSSTBlODcCjE7sJu2z3_SEa2ardCFsIe9T7TY9uodyA9qngowopZBY8eLE0wBf1_DMJuuU0skeAXaT4jeFWe9otP0E_feCav6W_L52shutgE3i8JXiGTRfbAAJ_my6UiKm83QbXggbIFqDOM58PpRIbDbNJc6llWRG4DhqqCZPUOdn9QYhqQ2EqoXiUCa818rHP-iBgor1Z2cuk8RZtU7eanv58Y1mll8bJw-9yTil-uL_cRkpik66myqucPI8bpPp2D2Ho78jsVdACbRPjaI321ovOm_kc2wfEpIVyD0JavDmK28Nvt0klB3PPl-57iIN5bn4BMNwSGGOnwUVnAweuOKPqHvbaV-pfoK6Qr96hRpEtEIb4o3hq-4SY3aPeUt8eWPHipZ8iicvXsnZFdk3sYxIwn7VatfGXoOhNM7BAm1ytvdBsSlw8mNhhkdM9gl8c4kBA6AsbewQLDqB_8PxE_AosClhY4DNrYyWzPYQVPisEHlcbZnfJn51HPThuZa_gR4iU-phjqgq9Cb7TD2xOowld3kwuKK2HA131NQd6HEmXFJCcFzdX3Kg_bEkixAoYMC2F6wbtlcx2xCpwsHunZh3_IwzzYQNleF9jg2Gq_zPX1F2dBW_zZJ7ooCU7il8ux8ivpG_kcp7w5hipHR1d3TSY2rRjkR1xEAzhieSIqaqCDdETpQbSmEMcmjVqwEmYrjb6rcaXmp5tSFSII-rzM043WJG91eJOEUIR8MA0vFdFoaGiHZKqMg6M-V99hJzitisAsl-d4Vkl0keKth21EpPXvopwBZ_rN2TZYOoQH02rU8w3EuICl7S82J-frp3O-fd40QBkmH5j_eT_KscX0pDCV3TZj5PEhCRwcbTyImsk6ZWG4EPwEdkxxBrWNQkYseXc1vKTBGaTRaCvnakjew7iNfGc6590sOkU0DJ1slGfkX6ewyzhbRePjcfFXFhOt-yQng15czBeACx98_X4BtHxHkg8mr3taMsfWeLcDDxb_iZ2Iy7db9m5qIoD3t0VBl4E7wbJCfF19qN3j5wwgC6U8r26GholRFtwtomG43H6WWj3mJYW0z12_w1ZYssQwo62WuHdiDnUfxtblONhR-S9gIbOJiRGKqhIZbXRDIvJMghopNBI_TGVkvx80ZJIO5O889aGlwbCLOgZJlROAM4FsHEznpCE5slcu34Zd4PAtMJZcbScMDLIjuclGYLuzm_TlWehb0m4NbALOX-96V4jIsmjVXFd45OUoFOFoQWUUv6m8jdNHgTeHFCLgESLyRjV-6BVzeubOVa4BcmN94YOghHWT5ZPV99ekklSJ58R_sDphOc4O20yXxDH1P42rwkfFjjHmrsdm5og91W9DbVlDPAmHr-Oi3_dcrLzEqGeNLxCTZ2eUtiAYgXGa7KAaaX37Vmd9Ll7dqTZeEMApET6U2ln1qF5CxQKNHd6dw-4sUq9QcSeHxX-E352kocxlXvHsEGwc4nHofRcgV6mDdvejNCemr6QDHFe0p0vwEvBtc3sNP8Uvjv4H5z2-H1nCcMD1TChkitDTdW6oSMSUkC_1IsDIUnKqY3Xbrf9v5KOgZfv6DsD4Tv1Rr8Q8Xrp0ngek7mHZBL1yZWkTuLV6rKqOcnNpUwlJtHdAniqRXAeJK_w8fEhci9W2WwFsZ5OmhUkRBAVLAlGHCwtAkTL4TWB2iZ6a1ZBBgUwAEpki8GmeGSaAo5ClqGmswnFobZibprBS77KGAClYFC44D1TrjT9KWUC4GOBduLx04MyKZqcgXta2LcgfMcXwgWE89f-nPeXgUGsC4PmXPXRI7GWqbCECpjmyU-JmtgxWEoxtARgtv4CmD7K9cX9cYIW_s40SOsEUi3euzA_4vrbBrmQNQQ4Wi-lIm-2Ohq8ylY9ZhpSM50Ogxu16xe3tmx9J53KpB68eh2vogmh5fZ44rsgM3DUXEjMkbmD1AFq4ah6_l5syLHfvurj7sDEP9vAD7UEoSn5wrKZXZtLKteP0UN5qRAQ-XqET3oggcvPUXyD9jfz6X9tUutqJYnTFmy5srBcW1yneGSpYz3KHXJnUclkKJWGreksup0EB3WsFSncDYPKwnnF57pmepfFEHpbAuTM7XF9oAv_KA3GgmC5e6e9LMikgMdevKGzPaun_Ohyxe8G400_Vbj0rD3YhteQYl6x_agLnuAFDVflPKKpLtqdx223YwDxLIld5d3RiqRfwt8LCYfmH6x8PALtO5kC7DDyYD5E7BZV1iu1zrVB6frZOSZ11m-7tBFcZWBqX9xoLlFHsuRoaK6qhLfAC77F7Oc5JG9-YbzL0GbU4Wf4cOei5oy0Z5hXAu66hghL-SOPooBQfc52baanetEthNaRYt7YS9uwHxHLHU4JdmvC4RN1UoQva_UMaqtYhcmAVWjh1skzx1eY63TFdSd6AnhYkuTw3CBMemHppMlebUtmoe6uusnJ_f84PVvc-A4rP83LnktntrIbD3j_pKqbNxLb6vSmkI3uJ0bqj898TUOIgtmQmY713-2NLb0y2qz_rLKIvGF8V-DKgCQeQnnvB-4ABqdfhQJVVlPKMhNLJeJxu5cQ1Df3T24b3JlJTk8bO81PeZiWAkAk7BKYdh2UeDtQMX8GktWxYvoyFCWJfwerT7nPXWdO525W9Na7b0-Gw-A1QZ4vPMuun1FFjWqVHJVZLwg7YDT-ohh3fWqS9B0RbSagO7gDep7FsYJdgH6u2kFyi90iCrRm5iie4knbizQvmsUeS8OypGgf7d_S2plfR6wuFJ8ufCx7NM6stBesyXOt5H41fTZXugJ-Vnh4zKdQJC0KPJEdrlwOrlY9dNmSLYAcbV4xaZSPMugBj6k4w2iedBcb3Dgh_X92HyQDe0Bqo4uXzqhhXOKVgSv90ewTBnkd-We1qfdW1BRkh8JRpSkUgCpS4driojriUShEbB92WCMeGlQD_X7rwligMpInBeiwOdajeUR0pPDxNWwM7uYNgAljY4jS4kr2Vs_Exise2CeMYIHlhlZTXjsUJUQYeH74sPoW0zUWs2luWHVuP5QHGIw9Ub971YcmhjbhMx4kY31YFL5W5gOAeGCDmpdrxNPhutpyj7ZoJh3AV2UfTQVeemu6Ul061zMZllp3c8jvNA_lJ29QtU8gsenEO34K-Ti3eApL2bjjyf9T86SmzVwGoNXRiI-Jjj5kH9VeqbEJtTINwUeCGr-GriNBUeDV8wBrFIWYxFU1rAZVIyy-DK6yZSQdANNapDD1OEwiKtdccS4xu3jCuwR9H3vu_6t-TUSD-0eN_9pA_krfmZTMmI06zBDUd8r-Xg2zs6sz9B605ceXjPs6wjxdzXFG62iaFPwDdPyolskC6201y3qo2dbubBcd-mAY1zRwnRClwXa5DUkG-qOWU9Urv2Ek1ruXP8y0YHYBY55l0Mw0OKwDT0-8kcZyfbKl5tKVpIwwERQd1EM6z10VQi8gvJoT16mR6vrIxyDb0VQyN4QQHxwxiO32M6EvOp4tBIo43cyMS4n9AGFZnC9usuoin5ZA1PqdYRXc6KTti5cccuDQjrCfM-24xIm5MXTIRfi7XUr2jjAOGeb6jdH7OEDBfFrQMA1yOlDcmUMFHhriz5guDfwRP9pt-XN2CrsTfqHUdglDSFxqeobYlQlMSNDL0YrRdN-mX2heHqKQK577YBsVpZe_z3-o1kTbBqAq9HdLbU2rKfAcFLVnRQ6FBpdYlt3bLv-y6jTd3bBKXKlZwVnQ4pWwnksQDzpwX4gmWK9ULT0opV1lbrX6UxUAuVfVk82Ji0bDj6RVjzofr9QT12K2L_FpevAr_cpQRQQmXv0_qatiHjRbHOB7F2wzQFA8wT77om3XRjFBiu9NFZvoupSIFRlmhiFozb5XDXNN6s3TrrweDIeliy4YlYM7sXjcOkuiBrPTb5AHZVX3bSAKzivFmUcJHR9mk-6bGioWCvsLhoyw9oJFfvf9tSrAUAgMz_c55m7YJlNL_1Y3TrJSsCibHPMXfCJRwROd30Zo_7pXMAA-Efeo-RLmzckojpNhcvDlzmvgvUArLye2zRut_6OcxZ_joiMZvWN6Z9R79R15bxWsp9gUPdqUvgoOTPyRDuObcjky_apr9XLwSQmdseopovxy1Rzxi4F3bJcw6ec0jObE9uVl0pFg7bfYVmKoPm3lQprtv54oKOLIXeAqZ_GhUIgl7nNAUW3wRhDYwONTsFM2qbPy87q8s-yFaQ9WjYMtrqDXj_r9-yFMk0JkaISEVz2wmu_RTJfbId05jxZovRDU1RPhCQMGsZtIvIcsxSUIkfsXfAX7yfYORiQoZq4Xf80W92s8gwirChxcXA2JX3YxZ0f2IP1v6A3UV4Y8LlLrHwPC-xzHqfPrdmXX0M3fgaDWY3LNS3MhrOXigB7vQb7gGGfVRdNu42MkUICVr7ojhm69uTPjFTsa-c-6yXpebaub-fOWzlzdPFeLMiIORn-abl4NvWgDwuTXahSonRXEykWfn0zCUJw3ROJreK07qJUmrQGSAeVsIYz0SOG0q_TsxpuGODPTqyodcpcY2JEIwGKVzU4M0xb10HCONVlh5JBj7wp8gBKbfWZWdAh16RjBdhzb0r_xNxtdVWCeOPdCiLBg1WEqVG-f2HHcgCo5W2-mQYgn1fGtAz1sGCNwqSsyU5pJVDLbXfCAmCDBYQdKh7iTh7YNX_aFmdWbnvPZJo1Hx6BVEf86ZtyuFYBmwpZ8bvn4OnYApS5wAgdVmV-y3T_MNf4WBd5cgYEFlu6mRfoTaI5wDyEuWp8_3hU9rqgCPLrQloKIy4zJxfa6ye-LJz69au5GLZrMy7yOUSN39QhPqsYwGl0EK1Qb_gpE2Xi2g9PnpcH0vwrgi07LqH0xK7_MW2OWuw8-APY3OjtkSkzWPyKWg-8Oi8JlYj7v6flyvl2RmZAQn0R45LyJ3aGF0YdMNxkSvX41iBoLvOPXlidNVJuuCyWAJbzQ7hqBzX4qfKsMT5LXUBmyT2DRXCj5FtcXim3UDL9NtwpxqNJ",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                448
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "f6e53a8bb76b26e0ab7b95855e3a7f14707ac00c1a784ccc2745575e3bcba0be"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "grep -R -n 'MCP_PARAM_HEADER_PREFIX' src/mcp",
+            "tool_call_id": "call_RpLO2iOlO4YHaNTbApQUSlSO"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db284aa0487d28c830398ec457d24",
+          "created": 1797108356,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The current guard still lists whenever arguments are nonempty, even if the request contains no `Mcp-Param-*` headers. Validation only detects disagreement between a mirrored header and its body argument; without such a header there is nothing to validate. I\u2019ll narrow the guard to requests that actually carry one of those headers, eliminating the listing for normal calls while retaining validation when header validation is relevant.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"grep -R -n 'MCP_PARAM_HEADER_PREFIX' src/mcp\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_RpLO2iOlO4YHaNTbApQUSlSO",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_0c76d4a83d5cb857006b1db2853e7887d291efff316da30c30",
+                    "encrypted_content": "gAAAAABrHbKH2Jh-3P_EY2GkbVWaKst3ebQkpALLdmiSSTBlODcCjE7sJu2z3_SEa2ardCFsIe9T7TY9uodyA9qngowopZBY8eLE0wBf1_DMJuuU0skeAXaT4jeFWe9otP0E_feCav6W_L52shutgE3i8JXiGTRfbAAJ_my6UiKm83QbXggbIFqDOM58PpRIbDbNJc6llWRG4DhqqCZPUOdn9QYhqQ2EqoXiUCa818rHP-iBgor1Z2cuk8RZtU7eanv58Y1mll8bJw-9yTil-uL_cRkpik66myqucPI8bpPp2D2Ho78jsVdACbRPjaI321ovOm_kc2wfEpIVyD0JavDmK28Nvt0klB3PPl-57iIN5bn4BMNwSGGOnwUVnAweuOKPqHvbaV-pfoK6Qr96hRpEtEIb4o3hq-4SY3aPeUt8eWPHipZ8iicvXsnZFdk3sYxIwn7VatfGXoOhNM7BAm1ytvdBsSlw8mNhhkdM9gl8c4kBA6AsbewQLDqB_8PxE_AosClhY4DNrYyWzPYQVPisEHlcbZnfJn51HPThuZa_gR4iU-phjqgq9Cb7TD2xOowld3kwuKK2HA131NQd6HEmXFJCcFzdX3Kg_bEkixAoYMC2F6wbtlcx2xCpwsHunZh3_IwzzYQNleF9jg2Gq_zPX1F2dBW_zZJ7ooCU7il8ux8ivpG_kcp7w5hipHR1d3TSY2rRjkR1xEAzhieSIqaqCDdETpQbSmEMcmjVqwEmYrjb6rcaXmp5tSFSII-rzM043WJG91eJOEUIR8MA0vFdFoaGiHZKqMg6M-V99hJzitisAsl-d4Vkl0keKth21EpPXvopwBZ_rN2TZYOoQH02rU8w3EuICl7S82J-frp3O-fd40QBkmH5j_eT_KscX0pDCV3TZj5PEhCRwcbTyImsk6ZWG4EPwEdkxxBrWNQkYseXc1vKTBGaTRaCvnakjew7iNfGc6590sOkU0DJ1slGfkX6ewyzhbRePjcfFXFhOt-yQng15czBeACx98_X4BtHxHkg8mr3taMsfWeLcDDxb_iZ2Iy7db9m5qIoD3t0VBl4E7wbJCfF19qN3j5wwgC6U8r26GholRFtwtomG43H6WWj3mJYW0z12_w1ZYssQwo62WuHdiDnUfxtblONhR-S9gIbOJiRGKqhIZbXRDIvJMghopNBI_TGVkvx80ZJIO5O889aGlwbCLOgZJlROAM4FsHEznpCE5slcu34Zd4PAtMJZcbScMDLIjuclGYLuzm_TlWehb0m4NbALOX-96V4jIsmjVXFd45OUoFOFoQWUUv6m8jdNHgTeHFCLgESLyRjV-6BVzeubOVa4BcmN94YOghHWT5ZPV99ekklSJ58R_sDphOc4O20yXxDH1P42rwkfFjjHmrsdm5og91W9DbVlDPAmHr-Oi3_dcrLzEqGeNLxCTZ2eUtiAYgXGa7KAaaX37Vmd9Ll7dqTZeEMApET6U2ln1qF5CxQKNHd6dw-4sUq9QcSeHxX-E352kocxlXvHsEGwc4nHofRcgV6mDdvejNCemr6QDHFe0p0vwEvBtc3sNP8Uvjv4H5z2-H1nCcMD1TChkitDTdW6oSMSUkC_1IsDIUnKqY3Xbrf9v5KOgZfv6DsD4Tv1Rr8Q8Xrp0ngek7mHZBL1yZWkTuLV6rKqOcnNpUwlJtHdAniqRXAeJK_w8fEhci9W2WwFsZ5OmhUkRBAVLAlGHCwtAkTL4TWB2iZ6a1ZBBgUwAEpki8GmeGSaAo5ClqGmswnFobZibprBS77KGAClYFC44D1TrjT9KWUC4GOBduLx04MyKZqcgXta2LcgfMcXwgWE89f-nPeXgUGsC4PmXPXRI7GWqbCECpjmyU-JmtgxWEoxtARgtv4CmD7K9cX9cYIW_s40SOsEUi3euzA_4vrbBrmQNQQ4Wi-lIm-2Ohq8ylY9ZhpSM50Ogxu16xe3tmx9J53KpB68eh2vogmh5fZ44rsgM3DUXEjMkbmD1AFq4ah6_l5syLHfvurj7sDEP9vAD7UEoSn5wrKZXZtLKteP0UN5qRAQ-XqET3oggcvPUXyD9jfz6X9tUutqJYnTFmy5srBcW1yneGSpYz3KHXJnUclkKJWGreksup0EB3WsFSncDYPKwnnF57pmepfFEHpbAuTM7XF9oAv_KA3GgmC5e6e9LMikgMdevKGzPaun_Ohyxe8G400_Vbj0rD3YhteQYl6x_agLnuAFDVflPKKpLtqdx223YwDxLIld5d3RiqRfwt8LCYfmH6x8PALtO5kC7DDyYD5E7BZV1iu1zrVB6frZOSZ11m-7tBFcZWBqX9xoLlFHsuRoaK6qhLfAC77F7Oc5JG9-YbzL0GbU4Wf4cOei5oy0Z5hXAu66hghL-SOPooBQfc52baanetEthNaRYt7YS9uwHxHLHU4JdmvC4RN1UoQva_UMaqtYhcmAVWjh1skzx1eY63TFdSd6AnhYkuTw3CBMemHppMlebUtmoe6uusnJ_f84PVvc-A4rP83LnktntrIbD3j_pKqbNxLb6vSmkI3uJ0bqj898TUOIgtmQmY713-2NLb0y2qz_rLKIvGF8V-DKgCQeQnnvB-4ABqdfhQJVVlPKMhNLJeJxu5cQ1Df3T24b3JlJTk8bO81PeZiWAkAk7BKYdh2UeDtQMX8GktWxYvoyFCWJfwerT7nPXWdO525W9Na7b0-Gw-A1QZ4vPMuun1FFjWqVHJVZLwg7YDT-ohh3fWqS9B0RbSagO7gDep7FsYJdgH6u2kFyi90iCrRm5iie4knbizQvmsUeS8OypGgf7d_S2plfR6wuFJ8ufCx7NM6stBesyXOt5H41fTZXugJ-Vnh4zKdQJC0KPJEdrlwOrlY9dNmSLYAcbV4xaZSPMugBj6k4w2iedBcb3Dgh_X92HyQDe0Bqo4uXzqhhXOKVgSv90ewTBnkd-We1qfdW1BRkh8JRpSkUgCpS4driojriUShEbB92WCMeGlQD_X7rwligMpInBeiwOdajeUR0pPDxNWwM7uYNgAljY4jS4kr2Vs_Exise2CeMYIHlhlZTXjsUJUQYeH74sPoW0zUWs2luWHVuP5QHGIw9Ub971YcmhjbhMx4kY31YFL5W5gOAeGCDmpdrxNPhutpyj7ZoJh3AV2UfTQVeemu6Ul061zMZllp3c8jvNA_lJ29QtU8gsenEO34K-Ti3eApL2bjjyf9T86SmzVwGoNXRiI-Jjj5kH9VeqbEJtTINwUeCGr-GriNBUeDV8wBrFIWYxFU1rAZVIyy-DK6yZSQdANNapDD1OEwiKtdccS4xu3jCuwR9H3vu_6t-TUSD-0eN_9pA_krfmZTMmI06zBDUd8r-Xg2zs6sz9B605ceXjPs6wjxdzXFG62iaFPwDdPyolskC6201y3qo2dbubBcd-mAY1zRwnRClwXa5DUkG-qOWU9Urv2Ek1ruXP8y0YHYBY55l0Mw0OKwDT0-8kcZyfbKl5tKVpIwwERQd1EM6z10VQi8gvJoT16mR6vrIxyDb0VQyN4QQHxwxiO32M6EvOp4tBIo43cyMS4n9AGFZnC9usuoin5ZA1PqdYRXc6KTti5cccuDQjrCfM-24xIm5MXTIRfi7XUr2jjAOGeb6jdH7OEDBfFrQMA1yOlDcmUMFHhriz5guDfwRP9pt-XN2CrsTfqHUdglDSFxqeobYlQlMSNDL0YrRdN-mX2heHqKQK577YBsVpZe_z3-o1kTbBqAq9HdLbU2rKfAcFLVnRQ6FBpdYlt3bLv-y6jTd3bBKXKlZwVnQ4pWwnksQDzpwX4gmWK9ULT0opV1lbrX6UxUAuVfVk82Ji0bDj6RVjzofr9QT12K2L_FpevAr_cpQRQQmXv0_qatiHjRbHOB7F2wzQFA8wT77om3XRjFBiu9NFZvoupSIFRlmhiFozb5XDXNN6s3TrrweDIeliy4YlYM7sXjcOkuiBrPTb5AHZVX3bSAKzivFmUcJHR9mk-6bGioWCvsLhoyw9oJFfvf9tSrAUAgMz_c55m7YJlNL_1Y3TrJSsCibHPMXfCJRwROd30Zo_7pXMAA-Efeo-RLmzckojpNhcvDlzmvgvUArLye2zRut_6OcxZ_joiMZvWN6Z9R79R15bxWsp9gUPdqUvgoOTPyRDuObcjky_apr9XLwSQmdseopovxy1Rzxi4F3bJcw6ec0jObE9uVl0pFg7bfYVmKoPm3lQprtv54oKOLIXeAqZ_GhUIgl7nNAUW3wRhDYwONTsFM2qbPy87q8s-yFaQ9WjYMtrqDXj_r9-yFMk0JkaISEVz2wmu_RTJfbId05jxZovRDU1RPhCQMGsZtIvIcsxSUIkfsXfAX7yfYORiQoZq4Xf80W92s8gwirChxcXA2JX3YxZ0f2IP1v6A3UV4Y8LlLrHwPC-xzHqfPrdmXX0M3fgaDWY3LNS3MhrOXigB7vQb7gGGfVRdNu42MkUICVr7ojhm69uTPjFTsa-c-6yXpebaub-fOWzlzdPFeLMiIORn-abl4NvWgDwuTXahSonRXEykWfn0zCUJw3ROJreK07qJUmrQGSAeVsIYz0SOG0q_TsxpuGODPTqyodcpcY2JEIwGKVzU4M0xb10HCONVlh5JBj7wp8gBKbfWZWdAh16RjBdhzb0r_xNxtdVWCeOPdCiLBg1WEqVG-f2HHcgCo5W2-mQYgn1fGtAz1sGCNwqSsyU5pJVDLbXfCAmCDBYQdKh7iTh7YNX_aFmdWbnvPZJo1Hx6BVEf86ZtyuFYBmwpZ8bvn4OnYApS5wAgdVmV-y3T_MNf4WBd5cgYEFlu6mRfoTaI5wDyEuWp8_3hU9rqgCPLrQloKIy4zJxfa6ye-LJz69au5GLZrMy7yOUSN39QhPqsYwGl0EK1Qb_gpE2Xi2g9PnpcH0vwrgi07LqH0xK7_MW2OWuw8-APY3OjtkSkzWPyKWg-8Oi8JlYj7v6flyvl2RmZAQn0R45LyJ3aGF0YdMNxkSvX41iBoLvOPXlidNVJuuCyWAJbzQ7hqBzX4qfKsMT5LXUBmyT2DRXCj5FtcXim3UDL9NtwpxqNJ",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          448
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "f6e53a8bb76b26e0ab7b95855e3a7f14707ac00c1a784ccc2745575e3bcba0be"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 249,
+            "prompt_tokens": 6842,
+            "total_tokens": 7091,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 124,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 736,
+              "cached_tokens": 6103,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 736,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 736,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00027782999999999996,
+        "timestamp": 1797108359.661932
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\nsrc/mcp/server/_streamable_http_modern.py:61:    MCP_PARAM_HEADER_PREFIX,\nsrc/mcp/server/_streamable_http_modern.py:258:_MCP_PARAM_PREFIX_LOWER: Final = MCP_PARAM_HEADER_PREFIX.lower()\nsrc/mcp/shared/inbound.py:45:    \"MCP_PARAM_HEADER_PREFIX\",\nsrc/mcp/shared/inbound.py:234:MCP_PARAM_HEADER_PREFIX: Final = \"Mcp-Param-\"\nsrc/mcp/shared/inbound.py:292:        headers[f\"{MCP_PARAM_HEADER_PREFIX}{token}\"] = encode_header_value(rendered)\nsrc/mcp/shared/inbound.py:553:        header_name = f\"{MCP_PARAM_HEADER_PREFIX}{token}\"\n</output>",
+      "extra": {
+        "raw_output": "src/mcp/server/_streamable_http_modern.py:61:    MCP_PARAM_HEADER_PREFIX,\nsrc/mcp/server/_streamable_http_modern.py:258:_MCP_PARAM_PREFIX_LOWER: Final = MCP_PARAM_HEADER_PREFIX.lower()\nsrc/mcp/shared/inbound.py:45:    \"MCP_PARAM_HEADER_PREFIX\",\nsrc/mcp/shared/inbound.py:234:MCP_PARAM_HEADER_PREFIX: Final = \"Mcp-Param-\"\nsrc/mcp/shared/inbound.py:292:        headers[f\"{MCP_PARAM_HEADER_PREFIX}{token}\"] = encode_header_value(rendered)\nsrc/mcp/shared/inbound.py:553:        header_name = f\"{MCP_PARAM_HEADER_PREFIX}{token}\"\n",
+        "returncode": 0,
+        "timestamp": 1797108359.768044,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_RpLO2iOlO4YHaNTbApQUSlSO",
+      "role": "tool"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"python - <<'PY'\\np='src/mcp/server/_streamable_http_modern.py'\\ns=open(p).read()\\ns=s.replace('''    raw_arguments = params.get(\\\"arguments\\\")\\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\\n        return None\\n    arguments: Mapping[str, Any] = cast(\\\"Mapping[str, Any]\\\", raw_arguments) if raw_arguments is not None else {}\\n    # ASGI guarantees lowercase header names, so no case-folding here.\\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\\n        return None\\n''','''    raw_arguments = params.get(\\\"arguments\\\")\\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\\n        return None\\n    arguments: Mapping[str, Any] = cast(\\\"Mapping[str, Any]\\\", raw_arguments) if raw_arguments is not None else {}\\n    # ASGI guarantees lowercase header names, so no case-folding here. A body\\n    # without mirrored headers cannot violate this validation, so don't execute\\n    # an potentially expensive tools/list handler for ordinary tools/call requests.\\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        return None\\n''')\\nopen(p,'w').write(s)\\nPY\\nsed -n '342,370p' src/mcp/server/_streamable_http_modern.py && git diff --stat\"}",
+            "name": "bash"
+          },
+          "id": "call_NTowqdH73IhIxi19X8yBp6hI",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "e9a9f3676894f5b6dff612ca6e59c7e7ff4160cec6ecae49339d705b2495a07a"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "python - <<'PY'\np='src/mcp/server/_streamable_http_modern.py'\ns=open(p).read()\ns=s.replace('''    raw_arguments = params.get(\"arguments\")\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\n        return None\n    arguments: Mapping[str, Any] = cast(\"Mapping[str, Any]\", raw_arguments) if raw_arguments is not None else {}\n    # ASGI guarantees lowercase header names, so no case-folding here.\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\n        return None\n''','''    raw_arguments = params.get(\"arguments\")\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\n        return None\n    arguments: Mapping[str, Any] = cast(\"Mapping[str, Any]\", raw_arguments) if raw_arguments is not None else {}\n    # ASGI guarantees lowercase header names, so no case-folding here. A body\n    # without mirrored headers cannot violate this validation, so don't execute\n    # an potentially expensive tools/list handler for ordinary tools/call requests.\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        return None\n''')\nopen(p,'w').write(s)\nPY\nsed -n '342,370p' src/mcp/server/_streamable_http_modern.py && git diff --stat",
+            "tool_call_id": "call_NTowqdH73IhIxi19X8yBp6hI"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db287d4ac87d282c6ad69a75f46be",
+          "created": 1797108359,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"python - <<'PY'\\np='src/mcp/server/_streamable_http_modern.py'\\ns=open(p).read()\\ns=s.replace('''    raw_arguments = params.get(\\\"arguments\\\")\\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\\n        return None\\n    arguments: Mapping[str, Any] = cast(\\\"Mapping[str, Any]\\\", raw_arguments) if raw_arguments is not None else {}\\n    # ASGI guarantees lowercase header names, so no case-folding here.\\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\\n        return None\\n''','''    raw_arguments = params.get(\\\"arguments\\\")\\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\\n        return None\\n    arguments: Mapping[str, Any] = cast(\\\"Mapping[str, Any]\\\", raw_arguments) if raw_arguments is not None else {}\\n    # ASGI guarantees lowercase header names, so no case-folding here. A body\\n    # without mirrored headers cannot violate this validation, so don't execute\\n    # an potentially expensive tools/list handler for ordinary tools/call requests.\\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        return None\\n''')\\nopen(p,'w').write(s)\\nPY\\nsed -n '342,370p' src/mcp/server/_streamable_http_modern.py && git diff --stat\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_NTowqdH73IhIxi19X8yBp6hI",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "e9a9f3676894f5b6dff612ca6e59c7e7ff4160cec6ecae49339d705b2495a07a"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 359,
+            "prompt_tokens": 7262,
+            "total_tokens": 7621,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 420,
+              "cached_tokens": 6839,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 420,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 420,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00030069,
+        "timestamp": 1797108362.840297
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n    plain `application/json` 400 (the spec's MUST). With no `tools/list` handler\n    the catalog is undiscoverable and there is no recognized header to validate.\n    \"\"\"\n    if req.method != \"tools/call\" or app.get_request_handler(\"tools/list\") is None:\n        return None\n    params = req.params or {}\n    name = params.get(\"name\")\n    if not isinstance(name, str):\n        return None\n    raw_arguments = params.get(\"arguments\")\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\n        return None\n    arguments: Mapping[str, Any] = cast(\"Mapping[str, Any]\", raw_arguments) if raw_arguments is not None else {}\n    # ASGI guarantees lowercase header names, so no case-folding here. A body\n    # without mirrored headers cannot violate this validation, so don't execute\n    # an potentially expensive tools/list handler for ordinary tools/call requests.\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        return None\n    input_schema = await _tool_input_schema(app, request, req.id, verdict, lifespan_state, name)\n    if input_schema is None:\n        return None\n    return validate_mcp_param_headers(input_schema, arguments, request.headers)\n\n\nasync def handle_modern_request(\n    app: Server[Any],\n    security_settings: TransportSecuritySettings | None,\n    json_response: bool,\n    lifespan_state: Any,\n src/mcp/server/_streamable_http_modern.py | 7 ++++---\n 1 file changed, 4 insertions(+), 3 deletions(-)\n</output>",
+      "extra": {
+        "raw_output": "    plain `application/json` 400 (the spec's MUST). With no `tools/list` handler\n    the catalog is undiscoverable and there is no recognized header to validate.\n    \"\"\"\n    if req.method != \"tools/call\" or app.get_request_handler(\"tools/list\") is None:\n        return None\n    params = req.params or {}\n    name = params.get(\"name\")\n    if not isinstance(name, str):\n        return None\n    raw_arguments = params.get(\"arguments\")\n    if raw_arguments is not None and not isinstance(raw_arguments, Mapping):\n        return None\n    arguments: Mapping[str, Any] = cast(\"Mapping[str, Any]\", raw_arguments) if raw_arguments is not None else {}\n    # ASGI guarantees lowercase header names, so no case-folding here. A body\n    # without mirrored headers cannot violate this validation, so don't execute\n    # an potentially expensive tools/list handler for ordinary tools/call requests.\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        return None\n    input_schema = await _tool_input_schema(app, request, req.id, verdict, lifespan_state, name)\n    if input_schema is None:\n        return None\n    return validate_mcp_param_headers(input_schema, arguments, request.headers)\n\n\nasync def handle_modern_request(\n    app: Server[Any],\n    security_settings: TransportSecuritySettings | None,\n    json_response: bool,\n    lifespan_state: Any,\n src/mcp/server/_streamable_http_modern.py | 7 ++++---\n 1 file changed, 4 insertions(+), 3 deletions(-)\n",
+        "returncode": 0,
+        "timestamp": 1797108363.1726139,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_NTowqdH73IhIxi19X8yBp6hI",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The guard now skips schema discovery unless a `Mcp-Param-*` header is present. I\u2019ll correct a wording typo and run the focused modern HTTP server tests to ensure requests with such headers still use the existing validation path.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"sed -i 's/an potentially/a potentially/' src/mcp/server/_streamable_http_modern.py; pytest -q tests/server/test_streamable_http_modern.py\",\"timeout\":120000}",
+            "name": "bash"
+          },
+          "id": "call_sIywggs5IoIaIkYr3NDhqN6O",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_0c76d4a83d5cb857006b1db28bd7d487d2bb860cb3531244cf",
+          "encrypted_content": "gAAAAABrHbKNUxMUX42kGNHgWew3Swriw9W9e-43ORl8T-_3PTbU1tqSKFzrE3Tw1zlgOHJrx7CHUi9isOxSw2aCbRVDO2g_dwvODQMIYXBJJHKAxU7AmzJROigP13XK202RlO7YEOqbQwBtwqUduzWIYu-cACs7i2S5XfNOb6Guo-jkIW1tu7cwBCJ4fS0ScjFU5q50KKIW4Uzt_5rV9p_A_zQinavFPRA0soZpID0OYA8UZ5GEvabPwHnFri0O_ZVRcYS9mRe334P87KmaIde37qcjv8XAWgh48YvsfYBmb_RnG6Mbld4m2oqcZ00l7QNuylH-AW2W9KUhOMrq-NYS3esmzs25abfKyaVIIqf8UFaKRAnxpAWZQ9jWiA9A5OKCqEI5c9tqMCAVumEdDYUYzAn38N4TNnWOY1-Q9ozNC_eg76lSjTVb8xyLdy8HsVhHLfjIO5OfoaXEug2ygxIg_ZZc__Yvcc-7N_yYILVBo_qakkrUyhiubHqS6P58z5dinDtMiepOy9MMFETIpID5EoVYVYpLDptJOw_vYbJQzSns50vyuHcwlPn9ZeTHiS4PNkQrCVRkJafM1s4DxpuQCdQxgp6jIDziqAzyWk9hkHqxg1OFJx0o1KJpA7lDK7KtO0aRRl77tVwhhn4T9weZNavxaMV9cGlq5Evn5VtwtBkhLTv3fNxxlbl6UtOro2dU561n09ynUHLVJjRKUHfrCgLO1Qha1UWemun1tRVZuXiwOua6zIie_dyK00HtLWBhebiMeZPcRf7vZe9IwYEapYYtjHW3Y5ewahtg7KVDfQyS08fJgRmPyW_YWlCoDsXGTY_5oPiAbhSB6Gz98BGykgxiIjdUA82r5LXzVlXvgn3bHkhBBwKaob2fkofsVqnPXOhj44N5w6Lqj_BWsgzwHfpKecZpMm4pCcFIRaK9zwL8HAXIxZD_wfBJzMInb4dQ87ffxHniPm8FzS5zXyLlMXh76HuFOhBkJnk_vPo3ToqYAoOxSlLCi-7k9lCSVLR0lSIYKYQD7lfBipUHrM5M5vdC2Li85WAdMy6204QqU_ReNHghnSFPKOR0uE_ES1JZUgmgGLIQ0DyOWv7FYs4IVfUnRx3Gcu-Gqw1z4jGo__2-FUY4q0tzO6iMbNf-vpeTPK7w9symKvPMC--JYDyutKojB7doYFcXMPv7IQzjz0dZd7dFO_HBiKEl7wJBOkWAFrTRe6JoZOEnT4vILxCP-Tw8IfuK9UufGGK9WjgRt3aczOiOMGLkGbjZdN07qXzCKV4wZu_6JxkZCTsdHinhgLpAwqTp-cfHZ1Sl1XfvJHGSOuFb2KyyqD4I-3LT3u8XSkt73WpRpmAAP7ZIRUoxQjzSTtDb9uq8MTKHSrO26QpbPvmqlSEmZZbltj7GSaHaZ-HwSD85HToAqnUAsow3AmWJxb3gdcCIwEiBDNtU5UGwjcGk8vnVJseCTT0oooS4rD85otbfrhpiaH6jCDxTxZmmzyq39qmnzQYb4zziQWHoXxP5JCstwbTpI-L7r2-QrpKgbtp5S3bA4eWtc39Abf7JTklAk6pTwjjVHKK1Q6wCk1ZDge2GEmXF8IFwJ4X6M6n1bNGJjZVdqDXQ4DkD-TlFsYJy3s0Nc2XcIgNXrrrnX6_PpR-fS769A8AMd2YKZGnFyWFWbZoB0T--CZQN2STzvIx7LCGggUHrjoCa9OhKWXPjG-lnaHm7-9jLNyhxzJ6Dq7TXGah3pJgSZY3AT-IjrjOWu2vSQHxJBpEsfv4pj0Q99c_FRO92XBLxLlmP-0wSD7vspUoFWDFdMMGJDWKddmq8Hby4D6-zvixPEBbh0CQ4PAI-MO3NwBm_yGyfJXxmzPFMkxrw6_skJnTwYlDQ3--PVYK7hdbDirzeymAsR24jJpFGeHKEgiTFVFeRM9Yovsif63rSsOzCTNuC9EvhjsupbMjRd9F486ybk2mWrxUbpX1Y22gWmDTdp8DUTHSmdy5eBcKhMWvhGVvO15T0fM9cKbgELaGc7D6KEUGjzwJq92RnsKwhwzyAIDJeXM-ZBNT8QmQMVZ_XUoABVauIABs2TlLfZRc1CR558DyyhDwdsErEpY0FIw6-Xb4c5NCfOMWoVDZZjUwk9nJ7hPkFy48aY1NUhLpwzHYQFSdbjSjUmyTeX7E2fXmnrcAHIG76RwlNB3dYh1tl8geHhc15SoLe_tm85qzK5kQz_aSkg5h7WcBFTQqLGEit3xwWVwuBxlkESSGFRnN3WxjakZpgqhNPkdGLs_3qelJ60aodO8t5DP4hjc2I2WAxlx5nX0YHh0pPW8zms-uQbmLkpvQ-m1xpi7uzDoWlbfpcrMJ6OE3PYXnq_JmdBkvIxXsVEgUHIiWz47ULYfekANWFTpVd6P1fZAT7w1gCKxwqerRrNV-Ypsi-NTo4P3ULNlK99zbvRfariXbKBDe6KCAXBq-SdOKm_SSIRPnqKJO0nyz4ubYhKcWSUQWhLFt6rmRQlLK0cRbGrunuWG8qQo2BbGSOOiYcmaHt-rABuEQTkQfTcR-ac_btGewBjqSEv7WBInB-7azvBpb5VLAHrlwr-XM08eNt5ARORSOXeOKiJxzgC4hdYNebh2kEAnBCj8w5SC_ghn72h_2eTkXnf9yqPBxBXbljGcw8r1yYOXpBAUaReA4atJbk0ALNNgy9BouprGV-XFiv974-fYOSfgdNkml0x9fuHYR6-MY13iGtfgONFOI2KLtPQeM8h2VerxKcsrRvcTVUzUPxITCk8WLEltGJ6Y-LMhYabOgt1s2wAIoDq-B41OJbPIqaAGW92RgaaGQtXqnN1Tjq1jjm32ZcXIoLfVZeHNgsUskLzL3iB8jZN93rCGRpekQRe2SaPl27YCZxQbI7YKnT4q7DhOKNdq8SIrv6AwikRUTE1u6_HWoUEO7g857gsrFyc8iMScWOY-B8Vz3N3_p_gi348ZjFGg62b9kjNF8OO4eJjVmvokDuwPX2BqH-cOIPNh58kYVLoYb-oQ4oxMdeeSxy4XJTdADsCwo6_il96zD29GqLFO9Ij7XM872OIiUMMJ1YRUQLvxyNxnveR4byAfpVma_HqcXNTVBkUv5wvtRV6oaDAKHZ24SUbEZWQy-aR1NGQQXRRXU9HE5QrC6XI5rN-pfZY4TkKFhvTYijAK2i1Y8osJsD0NB5DYWWegx4oSZQC7dWqmVHeuPzhknBFSpg6QArvMVHyKiV0cV_3Bj74_buAGm7NteKhy3JFNnMCbku5SOeHESipO-leIaC3D9OJ-ezcIH00Tm_QQZt2xueIuecj4qH_PY5xmupqL5emLsAsq8HhZHLpGI---6NzFVMVqBFUFQ0_Eq25c9Tyt0jqWJbe3Yqv4vOA2mYD_fJUphQSUoSIaHe1LQJVpQE8BWsgph5K2021qBHiNTw2IxMvCe7yyond_bQW2YFBcAeI_gXgVyKfkB6dRYrLs2mIn8yCuMem3k8B84Yk3K6AHbFrgxfXBQQ-1YbdlDrqh2Q7QVvqR-eJHkJEgC-zdOs26D-UINyWEjrc1aL18hVV8074QY1rTn_KW9_TzI_0AGDhdJfR6C6vLzRZ6eCNOLUoz7TU9j6b9jA30-X5eFRqCuBlSuC5TMAx0Lr5SHKPf3IKZAsKamRo7Fk_sM8YC00U39MXXGJrNQ6bpNuklLDbZUGUTLmWDGwOaV1H1fSwDYuFkY9kPeaydGerh87atkwSBRBNBLfI6vzijNnlD_Fq8S1z-aU1uZo-HN0EHNGG2esEh-cgnoUip9rYuaDcA7bngqHa-UaL49-dceLXw==",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                241
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "565bc558efaa08777cd8a76e3de6c74d9403af87cca87a06493c65a23a5c4f58"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "sed -i 's/an potentially/a potentially/' src/mcp/server/_streamable_http_modern.py; pytest -q tests/server/test_streamable_http_modern.py",
+            "tool_call_id": "call_sIywggs5IoIaIkYr3NDhqN6O"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db28b3b7887d292ec8bb6890d6510",
+          "created": 1797108363,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The guard now skips schema discovery unless a `Mcp-Param-*` header is present. I\u2019ll correct a wording typo and run the focused modern HTTP server tests to ensure requests with such headers still use the existing validation path.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"sed -i 's/an potentially/a potentially/' src/mcp/server/_streamable_http_modern.py; pytest -q tests/server/test_streamable_http_modern.py\",\"timeout\":120000}",
+                      "name": "bash"
+                    },
+                    "id": "call_sIywggs5IoIaIkYr3NDhqN6O",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_0c76d4a83d5cb857006b1db28bd7d487d2bb860cb3531244cf",
+                    "encrypted_content": "gAAAAABrHbKNUxMUX42kGNHgWew3Swriw9W9e-43ORl8T-_3PTbU1tqSKFzrE3Tw1zlgOHJrx7CHUi9isOxSw2aCbRVDO2g_dwvODQMIYXBJJHKAxU7AmzJROigP13XK202RlO7YEOqbQwBtwqUduzWIYu-cACs7i2S5XfNOb6Guo-jkIW1tu7cwBCJ4fS0ScjFU5q50KKIW4Uzt_5rV9p_A_zQinavFPRA0soZpID0OYA8UZ5GEvabPwHnFri0O_ZVRcYS9mRe334P87KmaIde37qcjv8XAWgh48YvsfYBmb_RnG6Mbld4m2oqcZ00l7QNuylH-AW2W9KUhOMrq-NYS3esmzs25abfKyaVIIqf8UFaKRAnxpAWZQ9jWiA9A5OKCqEI5c9tqMCAVumEdDYUYzAn38N4TNnWOY1-Q9ozNC_eg76lSjTVb8xyLdy8HsVhHLfjIO5OfoaXEug2ygxIg_ZZc__Yvcc-7N_yYILVBo_qakkrUyhiubHqS6P58z5dinDtMiepOy9MMFETIpID5EoVYVYpLDptJOw_vYbJQzSns50vyuHcwlPn9ZeTHiS4PNkQrCVRkJafM1s4DxpuQCdQxgp6jIDziqAzyWk9hkHqxg1OFJx0o1KJpA7lDK7KtO0aRRl77tVwhhn4T9weZNavxaMV9cGlq5Evn5VtwtBkhLTv3fNxxlbl6UtOro2dU561n09ynUHLVJjRKUHfrCgLO1Qha1UWemun1tRVZuXiwOua6zIie_dyK00HtLWBhebiMeZPcRf7vZe9IwYEapYYtjHW3Y5ewahtg7KVDfQyS08fJgRmPyW_YWlCoDsXGTY_5oPiAbhSB6Gz98BGykgxiIjdUA82r5LXzVlXvgn3bHkhBBwKaob2fkofsVqnPXOhj44N5w6Lqj_BWsgzwHfpKecZpMm4pCcFIRaK9zwL8HAXIxZD_wfBJzMInb4dQ87ffxHniPm8FzS5zXyLlMXh76HuFOhBkJnk_vPo3ToqYAoOxSlLCi-7k9lCSVLR0lSIYKYQD7lfBipUHrM5M5vdC2Li85WAdMy6204QqU_ReNHghnSFPKOR0uE_ES1JZUgmgGLIQ0DyOWv7FYs4IVfUnRx3Gcu-Gqw1z4jGo__2-FUY4q0tzO6iMbNf-vpeTPK7w9symKvPMC--JYDyutKojB7doYFcXMPv7IQzjz0dZd7dFO_HBiKEl7wJBOkWAFrTRe6JoZOEnT4vILxCP-Tw8IfuK9UufGGK9WjgRt3aczOiOMGLkGbjZdN07qXzCKV4wZu_6JxkZCTsdHinhgLpAwqTp-cfHZ1Sl1XfvJHGSOuFb2KyyqD4I-3LT3u8XSkt73WpRpmAAP7ZIRUoxQjzSTtDb9uq8MTKHSrO26QpbPvmqlSEmZZbltj7GSaHaZ-HwSD85HToAqnUAsow3AmWJxb3gdcCIwEiBDNtU5UGwjcGk8vnVJseCTT0oooS4rD85otbfrhpiaH6jCDxTxZmmzyq39qmnzQYb4zziQWHoXxP5JCstwbTpI-L7r2-QrpKgbtp5S3bA4eWtc39Abf7JTklAk6pTwjjVHKK1Q6wCk1ZDge2GEmXF8IFwJ4X6M6n1bNGJjZVdqDXQ4DkD-TlFsYJy3s0Nc2XcIgNXrrrnX6_PpR-fS769A8AMd2YKZGnFyWFWbZoB0T--CZQN2STzvIx7LCGggUHrjoCa9OhKWXPjG-lnaHm7-9jLNyhxzJ6Dq7TXGah3pJgSZY3AT-IjrjOWu2vSQHxJBpEsfv4pj0Q99c_FRO92XBLxLlmP-0wSD7vspUoFWDFdMMGJDWKddmq8Hby4D6-zvixPEBbh0CQ4PAI-MO3NwBm_yGyfJXxmzPFMkxrw6_skJnTwYlDQ3--PVYK7hdbDirzeymAsR24jJpFGeHKEgiTFVFeRM9Yovsif63rSsOzCTNuC9EvhjsupbMjRd9F486ybk2mWrxUbpX1Y22gWmDTdp8DUTHSmdy5eBcKhMWvhGVvO15T0fM9cKbgELaGc7D6KEUGjzwJq92RnsKwhwzyAIDJeXM-ZBNT8QmQMVZ_XUoABVauIABs2TlLfZRc1CR558DyyhDwdsErEpY0FIw6-Xb4c5NCfOMWoVDZZjUwk9nJ7hPkFy48aY1NUhLpwzHYQFSdbjSjUmyTeX7E2fXmnrcAHIG76RwlNB3dYh1tl8geHhc15SoLe_tm85qzK5kQz_aSkg5h7WcBFTQqLGEit3xwWVwuBxlkESSGFRnN3WxjakZpgqhNPkdGLs_3qelJ60aodO8t5DP4hjc2I2WAxlx5nX0YHh0pPW8zms-uQbmLkpvQ-m1xpi7uzDoWlbfpcrMJ6OE3PYXnq_JmdBkvIxXsVEgUHIiWz47ULYfekANWFTpVd6P1fZAT7w1gCKxwqerRrNV-Ypsi-NTo4P3ULNlK99zbvRfariXbKBDe6KCAXBq-SdOKm_SSIRPnqKJO0nyz4ubYhKcWSUQWhLFt6rmRQlLK0cRbGrunuWG8qQo2BbGSOOiYcmaHt-rABuEQTkQfTcR-ac_btGewBjqSEv7WBInB-7azvBpb5VLAHrlwr-XM08eNt5ARORSOXeOKiJxzgC4hdYNebh2kEAnBCj8w5SC_ghn72h_2eTkXnf9yqPBxBXbljGcw8r1yYOXpBAUaReA4atJbk0ALNNgy9BouprGV-XFiv974-fYOSfgdNkml0x9fuHYR6-MY13iGtfgONFOI2KLtPQeM8h2VerxKcsrRvcTVUzUPxITCk8WLEltGJ6Y-LMhYabOgt1s2wAIoDq-B41OJbPIqaAGW92RgaaGQtXqnN1Tjq1jjm32ZcXIoLfVZeHNgsUskLzL3iB8jZN93rCGRpekQRe2SaPl27YCZxQbI7YKnT4q7DhOKNdq8SIrv6AwikRUTE1u6_HWoUEO7g857gsrFyc8iMScWOY-B8Vz3N3_p_gi348ZjFGg62b9kjNF8OO4eJjVmvokDuwPX2BqH-cOIPNh58kYVLoYb-oQ4oxMdeeSxy4XJTdADsCwo6_il96zD29GqLFO9Ij7XM872OIiUMMJ1YRUQLvxyNxnveR4byAfpVma_HqcXNTVBkUv5wvtRV6oaDAKHZ24SUbEZWQy-aR1NGQQXRRXU9HE5QrC6XI5rN-pfZY4TkKFhvTYijAK2i1Y8osJsD0NB5DYWWegx4oSZQC7dWqmVHeuPzhknBFSpg6QArvMVHyKiV0cV_3Bj74_buAGm7NteKhy3JFNnMCbku5SOeHESipO-leIaC3D9OJ-ezcIH00Tm_QQZt2xueIuecj4qH_PY5xmupqL5emLsAsq8HhZHLpGI---6NzFVMVqBFUFQ0_Eq25c9Tyt0jqWJbe3Yqv4vOA2mYD_fJUphQSUoSIaHe1LQJVpQE8BWsgph5K2021qBHiNTw2IxMvCe7yyond_bQW2YFBcAeI_gXgVyKfkB6dRYrLs2mIn8yCuMem3k8B84Yk3K6AHbFrgxfXBQQ-1YbdlDrqh2Q7QVvqR-eJHkJEgC-zdOs26D-UINyWEjrc1aL18hVV8074QY1rTn_KW9_TzI_0AGDhdJfR6C6vLzRZ6eCNOLUoz7TU9j6b9jA30-X5eFRqCuBlSuC5TMAx0Lr5SHKPf3IKZAsKamRo7Fk_sM8YC00U39MXXGJrNQ6bpNuklLDbZUGUTLmWDGwOaV1H1fSwDYuFkY9kPeaydGerh87atkwSBRBNBLfI6vzijNnlD_Fq8S1z-aU1uZo-HN0EHNGG2esEh-cgnoUip9rYuaDcA7bngqHa-UaL49-dceLXw==",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          241
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "565bc558efaa08777cd8a76e3de6c74d9403af87cca87a06493c65a23a5c4f58"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 134,
+            "prompt_tokens": 7985,
+            "total_tokens": 8119,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 18,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 723,
+              "cached_tokens": 7259,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 723,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 723,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000230265,
+        "timestamp": 1797108365.4269671
+      }
+    },
+    {
+      "content": "<returncode>1</returncode>\n<warning>\nThe output of your last command was too long.\nPlease try a different command that produces less output.\nIf you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.\nIf you're using grep or find and it produced too much output, you can use a more selective search pattern.\nIf you really need to see something from the full command's output, you can redirect output to a file and then search in that file.\n</warning><output_head>\n\ntests/server/test_streamable_http_modern.py::test_single_exchange_dispatch_context_has_no_back_channel \u001b[32mPASSED\u001b[0m\u001b[32m [  1%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_non_post_with_http_405_and_allow_header \u001b[32mPASSED\u001b[0m\u001b[32m [  3%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[cancelled] \u001b[32mPASSED\u001b[0m\u001b[32m [  4%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[removed-at-2026] \u001b[32mPASSED\u001b[0m\u001b[32m [  6%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[custom] \u001b[32mPASSED\u001b[0m\u001b[32m [  7%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[with-envelope] \u001b[32mPASSED\u001b[0m\u001b[32m [  9%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_notification_post_at_an_unserved_version \u001b[32mPASSED\u001b[0m\u001b[32m [ 10%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[posted-response] \u001b[32mPASSED\u001b[0m\u001b[32m [ 12%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[posted-error] \u001b[32mPASSED\u001b[0m\u001b[32m [ 13%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[batch] \u001b[32mPASSED\u001b[0m\u001b[32m [ 15%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[null-id-request] \u001b[32mPASSED\u001b[0m\u001b[32m [ 16%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[non-scalar-id-request] \u001b[32mPASSED\u001b[0m\u001b[32m [ 18%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[non-string-method-notification] \u001b[32mPASSED\u001b[0m\u001b[32m [ 19%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[wrong-jsonrpc-version] \u001b[32mPASSED\u001b[0m\u001b[32m [ 21%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[scalar] \u001b[32mPASSED\u001b[0m\u001b[32m [ 22%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_malformed_body_with_parse_error \u001b[32mPASSED\u001b[0m\u001b[32m [ 24%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_returns_transport_security_error_response \u001b[32mPASSED\u001b[0m\u001b[32m [ 25%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_serves_pair_only_envelope_without_client_info \u001b[32mPASSED\u001b[0m\u001b[32m [ 27%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_missing_capabilities_rejects_naming_the_key \u001b[32mPASSED\u001b[0m\u001b[32m [ 28%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_routes_with_mis_shaped_envelope_client_info \u001b[32mPASSED\u001b[0m\u001b[32m [ 30%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_sends_response_when_exit_stack_cleanup_raises \u001b[32mPASSED\u001b[0m\u001b[32m [ 31%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_sends_response_when_exit_stack_cleanup_hangs \u001b[32mPASSED\u001b[0m\u001b[32m [ 33%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_wraps_success_as_jsonrpc_response \u001b[32mPASSED\u001b[0m\u001b[32m [ 34%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_maps_mcp_error_to_jsonrpc_error \u001b[32mPASSED\u001b[0m\u001b[32m [ 36%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_maps_validation_error_to_invalid_params \u001b[32mPASSED\u001b[0m\u001b[32m [ 37%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_maps_unmapped_exception_to_internal_error_and_logs \u001b[32mPASSED\u001b[0m\u001b[32m [ 39%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_mismatched_method_header_with_400_and_header_mismatch \u001b[32mPASSED\u001b[0m\u001b[32m [ 40%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_mismatched_name_header_with_400_and_header_mismatch \u001b[32mPASSED\u001b[0m\u001b[32m [ 42%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_streams_progress_then_result \u001b[32mPASSED\u001b[0m\u001b[32m [ 43%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_emits_keepalive_comment_between_events[trio-mockclock] \u001b[32mPASSED\u001b[0m\u001b[32m [ 45%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_silent_handler_commits_sse_after_ping_interval[trio-mockclock] \u001b[32mPASSED\u001b[0m\u001b[32m [ 46%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_streams_log_notification \u001b[32mPASSED\u001b[0m\n</output_head>\n<elided_chars>\n1754 characters elided\n</elided_chars>\n<output_tail>\n_modern_tools_call_rejects_mcp_param_mismatch_with_400_and_header_mismatch[False] \u001b[32mPASSED\u001b[0m\u001b[32m [ 69%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument \u001b[31mFAILED\u001b[0m\u001b[31m [ 71%]\u001b[0m\u001b[31m [ 71%]\u001b[0m\n\u001b[31mtests/server/test_streamable_http_modern.py:859 test_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_orphan_mcp_param_header \u001b[32mPASSED\u001b[0m\u001b[31m [ 72%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_without_a_tools_list_handler \u001b[32mPASSED\u001b[0m\u001b[31m [ 74%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_when_tool_not_listed_to_this_caller \u001b[32mPASSED\u001b[0m\u001b[31m [ 75%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_when_list_handler_raises \u001b[32mPASSED\u001b[0m\u001b[31m [ 77%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_walks_pagination_to_find_the_tool \u001b[32mPASSED\u001b[0m\u001b[31m [ 78%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_on_a_cursor_cycle \u001b[32mPASSED\u001b[0m\u001b[31m [ 80%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_at_the_pagination_cap \u001b[32mPASSED\u001b[0m\u001b[31m [ 81%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_threads_the_callers_envelope_into_the_synthetic_listing \u001b[32mPASSED\u001b[0m\u001b[31m [ 83%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_leaves_mis_shaped_name_and_arguments_to_dispatch \u001b[32mPASSED\u001b[0m\u001b[31m [ 84%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_a_duplicated_mcp_param_header \u001b[32mPASSED\u001b[0m\u001b[31m [ 86%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_synthetic_listing_does_not_replay_caller_meta_extras \u001b[32mPASSED\u001b[0m\u001b[31m [ 87%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_post_rejects_a_duplicated_routing_header \u001b[32mPASSED\u001b[0m\u001b[31m [ 89%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_mis_shaped_envelope_skips_validation_without_an_error_log \u001b[32mPASSED\u001b[0m\u001b[31m [ 90%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_survives_a_middleware_short_circuit_with_a_mis_shaped_listing \u001b[32mPASSED\u001b[0m\u001b[31m [ 92%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_post_with_an_oversized_integer_literal_is_parse_error_not_a_crash \u001b[32mPASSED\u001b[0m\u001b[31m [ 93%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_logs_a_handler_raised_validation_error_loudly \u001b[32mPASSED\u001b[0m\u001b[31m [ 95%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_post_with_deeply_nested_body_is_parse_error_not_a_crash \u001b[32mPASSED\u001b[0m\u001b[31m [ 96%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_subscriptions_listen_requires_the_sse_accept_even_in_json_mode \u001b[32mPASSED\u001b[0m\u001b[31m [ 98%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_json_response_mode_still_streams_subscriptions_listen \u001b[32mPASSED\u001b[0m\u001b[31m [100%]\u001b[0m\n\n=================================== FAILURES ===================================\n\u001b[31m\u001b[1m_ test_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument _\u001b[0m\n\n    \u001b[0m\u001b[94masync\u001b[39;49;00m \u001b[94mdef\u001b[39;49;00m\u001b[90m \u001b[39;49;00m\u001b[92mtest_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument\u001b[39;49;00m() -> \u001b[94mNone\u001b[39;49;00m:\u001b[90m\u001b[39;49;00m\n    \u001b[90m    \u001b[39;49;00m\u001b[33m\"\"\"Spec table: a missing header for a present annotated argument MUST be rejected.\"\"\"\u001b[39;49;00m\u001b[90m\u001b[39;49;00m\n        \u001b[94masync\u001b[39;49;00m \u001b[94mwith\u001b[39;49;00m _asgi_client(_x_mcp_server()) \u001b[94mas\u001b[39;49;00m http:\u001b[90m\u001b[39;49;00m\n            response = \u001b[94mawait\u001b[39;49;00m http.post(\u001b[33m\"\u001b[39;49;00m\u001b[33m/mcp\u001b[39;49;00m\u001b[33m\"\u001b[39;49;00m, json=_tool_call_body({\u001b[33m\"\u001b[39;49;00m\u001b[33mregion\u001b[39;49;00m\u001b[33m\"\u001b[39;49;00m: \u001b[33m\"\u001b[39;49;00m\u001b[33mtest-value\u001b[39;49;00m\u001b[33m\"\u001b[39;49;00m}), headers=_TOOL_CALL_HEADERS)\u001b[90m\u001b[39;49;00m\n>       \u001b[94massert\u001b[39;49;00m response.status_code == \u001b[94m400\u001b[39;49;00m\u001b[90m\u001b[39;49;00m\n\u001b[1m\u001b[31mE       assert 200 == 400\u001b[0m\n\u001b[1m\u001b[31mE        +  where 200 = <Response [200 OK]>.status_code\u001b[0m\n\n\u001b[1m\u001b[31mtests/server/test_streamable_http_modern.py\u001b[0m:864: AssertionError\n                              Summary of Failures                               \n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503               \u2503               \u2503  Function     \u2503              \u2503               \u2503\n\u2503  File         \u2503  Function     \u2503  Line         \u2503  Error Line  \u2503  Error        \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502  tests/serv\u2026  \u2502  test_moder\u2026  \u2502  860          \u2502  864         \u2502  AssertionE\u2026  \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\nResults (0.33s):\n         1 failed\n        65 passed\n\n</output_tail>",
+      "extra": {
+        "raw_output": "\ntests/server/test_streamable_http_modern.py::test_single_exchange_dispatch_context_has_no_back_channel \u001b[32mPASSED\u001b[0m\u001b[32m [  1%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_non_post_with_http_405_and_allow_header \u001b[32mPASSED\u001b[0m\u001b[32m [  3%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[cancelled] \u001b[32mPASSED\u001b[0m\u001b[32m [  4%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[removed-at-2026] \u001b[32mPASSED\u001b[0m\u001b[32m [  6%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[custom] \u001b[32mPASSED\u001b[0m\u001b[32m [  7%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_acknowledges_a_notification_post_with_202_and_drops_it[with-envelope] \u001b[32mPASSED\u001b[0m\u001b[32m [  9%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_notification_post_at_an_unserved_version \u001b[32mPASSED\u001b[0m\u001b[32m [ 10%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[posted-response] \u001b[32mPASSED\u001b[0m\u001b[32m [ 12%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[posted-error] \u001b[32mPASSED\u001b[0m\u001b[32m [ 13%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[batch] \u001b[32mPASSED\u001b[0m\u001b[32m [ 15%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[null-id-request] \u001b[32mPASSED\u001b[0m\u001b[32m [ 16%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[non-scalar-id-request] \u001b[32mPASSED\u001b[0m\u001b[32m [ 18%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[non-string-method-notification] \u001b[32mPASSED\u001b[0m\u001b[32m [ 19%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[wrong-jsonrpc-version] \u001b[32mPASSED\u001b[0m\u001b[32m [ 21%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_a_body_that_is_neither_request_nor_notification[scalar] \u001b[32mPASSED\u001b[0m\u001b[32m [ 22%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_malformed_body_with_parse_error \u001b[32mPASSED\u001b[0m\u001b[32m [ 24%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_returns_transport_security_error_response \u001b[32mPASSED\u001b[0m\u001b[32m [ 25%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_serves_pair_only_envelope_without_client_info \u001b[32mPASSED\u001b[0m\u001b[32m [ 27%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_missing_capabilities_rejects_naming_the_key \u001b[32mPASSED\u001b[0m\u001b[32m [ 28%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_routes_with_mis_shaped_envelope_client_info \u001b[32mPASSED\u001b[0m\u001b[32m [ 30%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_sends_response_when_exit_stack_cleanup_raises \u001b[32mPASSED\u001b[0m\u001b[32m [ 31%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_sends_response_when_exit_stack_cleanup_hangs \u001b[32mPASSED\u001b[0m\u001b[32m [ 33%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_wraps_success_as_jsonrpc_response \u001b[32mPASSED\u001b[0m\u001b[32m [ 34%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_maps_mcp_error_to_jsonrpc_error \u001b[32mPASSED\u001b[0m\u001b[32m [ 36%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_maps_validation_error_to_invalid_params \u001b[32mPASSED\u001b[0m\u001b[32m [ 37%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_to_jsonrpc_response_maps_unmapped_exception_to_internal_error_and_logs \u001b[32mPASSED\u001b[0m\u001b[32m [ 39%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_mismatched_method_header_with_400_and_header_mismatch \u001b[32mPASSED\u001b[0m\u001b[32m [ 40%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_handle_modern_request_rejects_mismatched_name_header_with_400_and_header_mismatch \u001b[32mPASSED\u001b[0m\u001b[32m [ 42%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_streams_progress_then_result \u001b[32mPASSED\u001b[0m\u001b[32m [ 43%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_emits_keepalive_comment_between_events[trio-mockclock] \u001b[32mPASSED\u001b[0m\u001b[32m [ 45%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_silent_handler_commits_sse_after_ping_interval[trio-mockclock] \u001b[32mPASSED\u001b[0m\u001b[32m [ 46%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_streams_log_notification \u001b[32mPASSED\u001b[0m\u001b[32m [ 48%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_json_mode_drops_progress \u001b[32mPASSED\u001b[0m\u001b[32m [ 50%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_error_before_any_notify_is_json_with_mapped_status \u001b[32mPASSED\u001b[0m\u001b[32m [ 51%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_error_after_notify_is_sse_event \u001b[32mPASSED\u001b[0m\u001b[32m [ 53%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_sse_mode_no_notify_response_is_json \u001b[32mPASSED\u001b[0m\u001b[32m [ 54%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_accept_missing_sse_406_in_sse_mode \u001b[32mPASSED\u001b[0m\u001b[32m [ 56%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_accept_missing_sse_ok_in_json_mode \u001b[32mPASSED\u001b[0m\u001b[32m [ 57%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_accept_wildcard_satisfies_both_response_modes[True] \u001b[32mPASSED\u001b[0m\u001b[32m [ 59%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_accept_wildcard_satisfies_both_response_modes[False] \u001b[32mPASSED\u001b[0m\u001b[32m [ 60%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_late_notify_after_terminal_dropped \u001b[32mPASSED\u001b[0m\u001b[32m [ 62%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_disconnect_cancels_handler_and_runs_exit_stack \u001b[32mPASSED\u001b[0m\u001b[32m [ 63%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_accepts_matching_mcp_param_header \u001b[32mPASSED\u001b[0m\u001b[32m [ 65%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_validates_mcp_param_headers_for_a_pair_only_envelope \u001b[32mPASSED\u001b[0m\u001b[32m [ 66%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_mcp_param_mismatch_with_400_and_header_mismatch[True] \u001b[32mPASSED\u001b[0m\u001b[32m [ 68%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_mcp_param_mismatch_with_400_and_header_mismatch[False] \u001b[32mPASSED\u001b[0m\u001b[32m [ 69%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument \u001b[31mFAILED\u001b[0m\u001b[31m [ 71%]\u001b[0m\u001b[31m [ 71%]\u001b[0m\n\u001b[31mtests/server/test_streamable_http_modern.py:859 test_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_orphan_mcp_param_header \u001b[32mPASSED\u001b[0m\u001b[31m [ 72%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_without_a_tools_list_handler \u001b[32mPASSED\u001b[0m\u001b[31m [ 74%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_when_tool_not_listed_to_this_caller \u001b[32mPASSED\u001b[0m\u001b[31m [ 75%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_when_list_handler_raises \u001b[32mPASSED\u001b[0m\u001b[31m [ 77%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_walks_pagination_to_find_the_tool \u001b[32mPASSED\u001b[0m\u001b[31m [ 78%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_on_a_cursor_cycle \u001b[32mPASSED\u001b[0m\u001b[31m [ 80%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_skips_validation_at_the_pagination_cap \u001b[32mPASSED\u001b[0m\u001b[31m [ 81%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_threads_the_callers_envelope_into_the_synthetic_listing \u001b[32mPASSED\u001b[0m\u001b[31m [ 83%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_leaves_mis_shaped_name_and_arguments_to_dispatch \u001b[32mPASSED\u001b[0m\u001b[31m [ 84%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_rejects_a_duplicated_mcp_param_header \u001b[32mPASSED\u001b[0m\u001b[31m [ 86%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_synthetic_listing_does_not_replay_caller_meta_extras \u001b[32mPASSED\u001b[0m\u001b[31m [ 87%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_post_rejects_a_duplicated_routing_header \u001b[32mPASSED\u001b[0m\u001b[31m [ 89%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_mis_shaped_envelope_skips_validation_without_an_error_log \u001b[32mPASSED\u001b[0m\u001b[31m [ 90%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_survives_a_middleware_short_circuit_with_a_mis_shaped_listing \u001b[32mPASSED\u001b[0m\u001b[31m [ 92%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_post_with_an_oversized_integer_literal_is_parse_error_not_a_crash \u001b[32mPASSED\u001b[0m\u001b[31m [ 93%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_tools_call_logs_a_handler_raised_validation_error_loudly \u001b[32mPASSED\u001b[0m\u001b[31m [ 95%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_modern_post_with_deeply_nested_body_is_parse_error_not_a_crash \u001b[32mPASSED\u001b[0m\u001b[31m [ 96%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_subscriptions_listen_requires_the_sse_accept_even_in_json_mode \u001b[32mPASSED\u001b[0m\u001b[31m [ 98%]\u001b[0m\ntests/server/test_streamable_http_modern.py::test_json_response_mode_still_streams_subscriptions_listen \u001b[32mPASSED\u001b[0m\u001b[31m [100%]\u001b[0m\n\n=================================== FAILURES ===================================\n\u001b[31m\u001b[1m_ test_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument _\u001b[0m\n\n    \u001b[0m\u001b[94masync\u001b[39;49;00m \u001b[94mdef\u001b[39;49;00m\u001b[90m \u001b[39;49;00m\u001b[92mtest_modern_tools_call_rejects_missing_mcp_param_header_for_present_argument\u001b[39;49;00m() -> \u001b[94mNone\u001b[39;49;00m:\u001b[90m\u001b[39;49;00m\n    \u001b[90m    \u001b[39;49;00m\u001b[33m\"\"\"Spec table: a missing header for a present annotated argument MUST be rejected.\"\"\"\u001b[39;49;00m\u001b[90m\u001b[39;49;00m\n        \u001b[94masync\u001b[39;49;00m \u001b[94mwith\u001b[39;49;00m _asgi_client(_x_mcp_server()) \u001b[94mas\u001b[39;49;00m http:\u001b[90m\u001b[39;49;00m\n            response = \u001b[94mawait\u001b[39;49;00m http.post(\u001b[33m\"\u001b[39;49;00m\u001b[33m/mcp\u001b[39;49;00m\u001b[33m\"\u001b[39;49;00m, json=_tool_call_body({\u001b[33m\"\u001b[39;49;00m\u001b[33mregion\u001b[39;49;00m\u001b[33m\"\u001b[39;49;00m: \u001b[33m\"\u001b[39;49;00m\u001b[33mtest-value\u001b[39;49;00m\u001b[33m\"\u001b[39;49;00m}), headers=_TOOL_CALL_HEADERS)\u001b[90m\u001b[39;49;00m\n>       \u001b[94massert\u001b[39;49;00m response.status_code == \u001b[94m400\u001b[39;49;00m\u001b[90m\u001b[39;49;00m\n\u001b[1m\u001b[31mE       assert 200 == 400\u001b[0m\n\u001b[1m\u001b[31mE        +  where 200 = <Response [200 OK]>.status_code\u001b[0m\n\n\u001b[1m\u001b[31mtests/server/test_streamable_http_modern.py\u001b[0m:864: AssertionError\n                              Summary of Failures                               \n\u250f\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2533\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2513\n\u2503               \u2503               \u2503  Function     \u2503              \u2503               \u2503\n\u2503  File         \u2503  Function     \u2503  Line         \u2503  Error Line  \u2503  Error        \u2503\n\u2521\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2547\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2529\n\u2502  tests/serv\u2026  \u2502  test_moder\u2026  \u2502  860          \u2502  864         \u2502  AssertionE\u2026  \u2502\n\u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2534\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\nResults (0.33s):\n         1 failed\n        65 passed\n",
+        "returncode": 1,
+        "timestamp": 1797108369.048476,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_sIywggs5IoIaIkYr3NDhqN6O",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The focused tests exposed an important semantic constraint: the protocol behavior currently rejects a present annotated argument when its required mirrored header is missing. Skipping listing whenever no header is supplied would silently break that guarantee, so that broad optimization is not valid. I\u2019ll restore that behavior rather than introduce a regression; a safe no-list optimization would require a by-name/catalog API or registration metadata that this low-level handler interface does not provide.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"python - <<'PY'\\np='src/mcp/server/_streamable_http_modern.py'\\ns=open(p).read()\\ns=s.replace('''    # ASGI guarantees lowercase header names, so no case-folding here. A body\\n    # without mirrored headers cannot violate this validation, so don't execute\\n    # a potentially expensive tools/list handler for ordinary tools/call requests.\\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        return None\\n''','''    # ASGI guarantees lowercase header names, so no case-folding here.\\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\\n        return None\\n''')\\nopen(p,'w').write(s)\\nPY\\ngit diff -- src/mcp/server/_streamable_http_modern.py\"}",
+            "name": "bash"
+          },
+          "id": "call_p7SuRcmPhPIfh3rM7uX489CQ",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_0c76d4a83d5cb857006b1db291ba5087d2922f5df21103990e",
+          "encrypted_content": "gAAAAABrHbKVmYRHsCWDJjVFlpDxpOhknT0NW7JnBaRh7kWVPDJNp5VR1M84-QqYZp1IvcjlCSgbbhoQttJcPx1qfHa3jVgDLaaFSK_ve83Np88scIydhRa8CAij33juKIhEdG7pAr6M0iB8zLIPYlVfHjxk13RSVrY_10fk95dmHS8gKQaed_pmD-4u6JyOYQ5iAVGoVnFK4KsEFpbxZ2zOZzfXT2J6eBLS6eRQNI3-kuhNmmCKg6fEADagj4W3j4fePN-fI6wD0mBQFXVLf7r2GhKu6T3yr7qlfqD8oojLGlTK_KnItse8sfRlyQWPkqUKfc5tLggifVBixq3cfieKevEE3cy2ZUL9iOVeesN4OZD5ZTLCCKKfOEc0e17ZD_hFf3He7SnMaoMmRk1kUOx5eyCC1RN6J3bbddQmm02bY6oSL5L-04STRzU7R49sje01SM8HtvaJuyJ5-zUYJ_440ChfSJWtjTa8mNWto7GpwMYbwVu5zQaYkE1BQgovICjb5VEixWNkHpnrXh4tIz1K9Gi7DUEt6mD_Zv12YarinoXO83PIc5YDrfBIwj39yb6ae6i9ZKfJMR4H4frZqsiNcDWA-wKjQ2-IE5TJ6F3yvjOpqAAxwlWH8aWTjB_yjv1cdEPeiY0LjhJolIwne7kaRF_REzhqng04Ve-p2rHykf53pjx4_lyU38tqdF81JbHbykJ2X8u2TAs3TonWH-i8LPe5LjO3AfO8v79kSeMEPVNa6FjPYxYyfXTucbJ2V7xh6eDskNYCrcm7Za0DqFmOyo1PnfkWsucfs-k3OZM1vifEbh39qEs3CcT0hjV0MFkyHi0Z8WT7oRbV0tGs43pMwArWBGrvnYmB9Rq0X_VRMrZACFubb40tPbI_6zBjTROvp0BK69rUSdtRjwjulP_lP4jb7lBlcPNamDSgQp_QOm7X2_myZjk_4yYgGCi9alDuUJQUJ-7wYxtB8zlX037QNjGsTEKOKG0RjO56UlEdqRlCre5QLRX_BlXA2M5_yaUDiRBAJ1plczn1JwHZH4p_mjIzUafPs9svtx3AfE4iQsftNVB64bbCD_Kuj0-mTVaAsI4KAXucnzr7eH0KuVszWWGGTC_kyzd0m13EtDW8wxYMhHt6bMBsoVhJ0rrs-FTdZTWMwyBIdVcytsQBAQ4cWeHFBG7szCcCArUcSRR4oXem79JCdeXqQU-H2-IrqhazzaTZWHWqUQEHY1U003_1I4pL0RSkHzt0yZitzlKUcLHlG2kAlUFqqEjiXLiLw0WE2zUpQIbVk7mQvGct2S1vvA6BqdU9kPlYwVnhx0j5nLEw1RrhJNlav-AEIBJWScDfGyTQg-_hFRYVabhGBDE4Ylq_lem7wPhuh2eij9hXgZS1w1LvVXYuQCh5GuMKNYVJEfZzYKnxMLQ7hT9A9ogJUgYKF52tAv935jam_cnirCEljJNXIvc_7YGdy_PQkN7uAZvkK1kuUyZ_N5Z01d3cGoDNY_2DUbWArDp4nLIs8ZPk8fw71D_8F3tUZlv6dMlDLRZKYj08uhr0QCQX51NVnGMegnkY6_d0atyEBHee9XT76HaHOZ_XVDFTcdj4u1m6x2REhSE3dUdrK0jV3VGNxy2WqjW2cEVWBQcEge9OUBDXda7K6eK_iJaUVxpL6EBN1ZrDph02qCUYbSqBzHxz5R5PkzvAdRRYnkomjEKodgweCMr13foJz1W4qgM3AxCg7QU104zalSSyl77S0C2S6VIZh3pozEFpw64tQUDnREZkRyoPtI_BoHDyT-QLrrVbqB2e-oDcf0Vo0-QkdB4l3WJlcIXp0Y_donmqX309nRc0KlS1aZNkxwmk-RdVpi4KEYYgKQGUQsisfz54QxyJ2XoASeGvY7x9eju43uAdmJImLQaVhxtdudXGI5wXufKXiSKsUbU8Ib8kUjWDWtnhWpAXwaw74TS183mpk70Ow91CDgvgevSMcAZTbplsWeZWn0R_1OQOPmNjP46VqeZCCWzHpNyYU2ZEgA5BNnBeLNB4Vhbx2XswVtSJwm_Dzidfh5CCZ5iMXVgBUR8lcLefOzHfgiAWZ7ge8DVC7Ohgg17kkh7XM1ma5ejjacOhshIMioJSziXq8RXwIf_3gNDkr53oO6RgzugMSvZHHyy1rB1eLxFvHVlQDPz0oNYRaH8rp_iD4NrhLD4AqkAC7IMwQ_acbpNzKm5rO5a7Rp4R4Djj4vvDJdJekXGfOSfG-SMgL537u1f2DrModL7qQ7UIQHky0C_BHPtCU7nkw3j-ovkTbsPTEUgCzSrFNGR_gqf2sj41Q_g_YcumQzWai7Cqe20IjphXNoN1NwVFZgtTG0RAj1lTQKF2_WGESjYH4QFZ-9u2Uio-oQ2pG7STTJ4ystBUuTnQQZzNURYE2AR3fcNSP207ISZTN06nTAEa1UMycVAIsX3sFk8Arg1OcbTFL2TMciNs0HigrOVKsftejm14wXrIh0uN8ctfOMbKhi0ArIo8i_nAUN8BVcdwkHP6b-70K86CSOXi3UKWi_l_rGHoKwkf5uqboEMHfsRABgJ5WVEy0QQCtlcHKpBID9HBg6mFatke2KkYxXY26JSNLexhS2g0NdpC5jVF0WF62poMTCR_hviXjTDFNUgA3L4FcFK6F5C6AEcFd23ml6L1jqfW-I2oWUuUkrTG7vU_3O1ACkTh7NxIiQzs0kHTJ22aLTRei4krPyvRhqUb_q3rmk-fKfVNjkrJEksyclJ4S0BY20O1B3tc858joSweU_QK3su2_uDIv3jrJLpJjL_XQ2l9igPEr674sJI1qSjF7NnQ0apGO_5xX5oPELYHWBSLQQ9JsJ8ZLR4y-LwNs7XDQHZ0SaJR8eQ1SuLRJIaQOUilpjJHtplB-woghCyE7t15cEtbbXo2nDEVtFEHEWo1LwlN7Ip-gIa1YAU7Wi4bpBsqHY_QERYc8n4U98GDEeS6XncPqLNhc_T4IdcLFpa8aiQcvkryjBJ2rvzTpYUlMbUYxLuwOU4hTYPo8-PNMWXBZL4garmO-TSeCWaZw_mNw1_1LAc3KH2lUHB3sK6uo-x8MFcDtDy0z18JCfjU6N_M6FlC7e6-kJFSHl8kwr5v8CGXbz8UMjwUpK83n769i0xOWbG-9UvSr_q3FsJJugKDw4n4QxzdeYmDbJyFh7U9CwUKpzLK7t0RgfvxFuJ7J6nd-6Ac__8sRK-166NIzZwSfeWiPH5AueVNnwAfEEBvPkinkQVfLk8hh2Zibx-A9ZZ7rQpKcopTeKbb03TnXmGWv083EHXtGQENlpeZZp56uSge2yEwXLGtJpLvypxf7rJ2XrQIVU_lJn1gdgep5B9Qxv5X8K1FMw0NEGuPH-VBAnZW6jsiiC8B-XkQLH8ciWzOqsi8hGiAiHvN8G25pkU3VKpkhOR06frysxbofuvJTfm-AeFwHIerdnBBg-83x5qNAaeCbWYq_zKaeUPC2Ao4UxmfnHGg6jH3ioHKkXWiEJbSoMKfu1W_5emPalbiuqQBVEIY7Mp88H5mHmmxXMFyFXecR-r5blEfvAjLMYkvRgpnkCvzTr5RjU-D5llK0Jymr_8Wh3jszfDM46L9Fc-ltE3ggHY08iHhc3edEAl6DFMwXujbtP6ogNXQt6NRPc5Pupui1ZaAeUly6MLzy5GfHjYw-sqUUtIRgUcND_h4e8DcpTWHVpx0gzsjNUkAfOW0q1HZVrQqGoJ14WFD6vvMGop5q7LAmbiW3wuhB_VbrCrOTiaYXSzB2j0vlYpSB4dWqTENYnuTplRVXiWO0AiWZmEivg9K7G1Vng5ctXUVUrklWGwnzTYA7NAuzuKPHEgFitHvbPVROK5NsERx0VqCqYoG-Wqh3fqKwvvMtQpVlCNYk7sndCMhYZl62bLBU7B4DGB7XANPK5qwoMpOQsnSKwpq1wIXUbkc5TXY-Ss7P3rDzImdxFU1U3Q0tFBfjKuE2CM-aEZZU0WawiC1SVZupLc2P_jTOWDIDP7VuyRQE3InuJf3Jd7Q0dZieBjEUz4EXVbvUspkCiZLcsqqUVfqbvjU5gvalNmse8rhSL_4kaAh-tu8eV_vbxTEOzdSUYy20R7ciixD1MtdKMsGG9pcK4L2bADqPOREv3aSa62yIDaKqYIIVGI6jSOPXMboTyCEpmKRL_92y3VKP2NVY3FcijHofFl00R3DdoVpyCl-RY_ez4Z7lGwnWfZip5aTnHrsFlay9GuZsiyoAjhZsyaNoB0jClc3WC8XvgBfkl6brNG-PLpbIhyq0CwNVNwnST3Zock8W5RrmKEUuBE9GnWhK5VbXoJj1P3uXiZvWAJ_VxnRFfRPAWewB95U0GF6uuy78wjIg54pmnp5rlWyXqprOi13JNkqVBrjIOa4tmd5YwQjscHxOV4vFmrowGE_M0u4iPwLSPFgUWEprngAqec5NNITL9WXBwmzI0DQNwXnG4OMDSJY74hVdWuWAxO8HGA10SRPpe8_xu68ETi0FSHxYE4YBxbP_Y88VL0zYKWJAH8uLVUPebOccT4MCd4h-3afFye8ZLNNq4yX03IT5n0EOqijsC3JE5ENttLxEHZk0Eg2O-JlEaHcJwXybRy58SvAYRqYpzDK8K2uydYGEDfKAY_EtXcGC3WoJ4DVlIrFmogoECxWRJEYKZinrq9_l03i5oLpGbtFVn2dxo39N540BFrJycI23QzgzCSguM7NKj9mpMn5s9rt2BEz50wtvmnYIyt0aR1NAprCxkkKl8X8P_TaKn5Pt5nRUpeYTlBap0n8wB2eAmK6TIYFCzMS4OH9cN8q36_8_b3psu4U3lifLVGWqBdZmc813mO--AbHFT7OrHJ4RuNkyqzAi0ic9jTyJIIueKBp7KVQa6zlcAIgmYyKinJNuwu52Mq1Vk8oYUyUh9xdSBVkFOkB4FhbSn-emXoPuLqtxm-QsWrqaQKNeSveKvutACmgXtci_zQTpm7peX1Cyn84BFD351vmRvWMdGuZitnrO7zCELS9u8GsSpdNZfrMMjs1QsFq2anPHr7PXXKG8tAASCpmsALCXIM2OcgGEghAbX2uvLKYgzL5GarmS57m2x5TcnoiNojTADVXPGxnlw6Tm_z0QE-L4i0ecLVOx3dSWW-x7z5A3VZURUzgdA1udi4wmDcLbTCLDxHmyt84nl-JwDD-jf6BdiQzIGIaQQLb1cUmvQvqP1AXmjZCTyI0Ifh5sG8cM974Lmle3W1pKztt2Y3YpOQfFPvkajfmHXrv3o1tLjHttpG-w1QvPEYJoakkqa67MY2LXjEZFoxjh-QmNPMVa68hXBpJx5scwfkpIdGrLxZU-FCf9Hu6ifEnqTnM93AYOJJjF9RqUhm7tCj3BOJRIAIrqGShRmveOOx7Gt0lmudjJXVfWsDQHSvFna9b3lb1zrb-UnZH5dmczKtek1Uu-WFjLjEgWjpNV0ZOmQwrGGUO9x89-jyDo4vSfnDAx9FMNBauj9sAzL3JYkETJae4ghjAbd4oxLH6Hc4sqR4US3taYkpsW0Ap3pFoNOzIxD4ALHlsptjWLDpKuhLNGg8qKtlxS3zb8W-xtCSj2N5dpvab3JdGb4GA-nLICjnkFEkKNoGo6DUttyFFYCByG4d-7yAYdVV21spots21r317Rgm4yqZWecdIunYuAafXnabH4HMxQhnuadV9Fxv6wNmhrM-6o2IlaqAE536r11Sq5I8ZJdGoYrGJ6ZCiAAcyHshS4sTNh8kY-3byHEOB2ELSQcA75T-9GEZW24u7-sp4KSlLQeEd4M_ZLNQ0ZRXhZfCULvwelmyHYZJLTIxO21WFoWLwkFSF6CoUVTyEYdmJkV5W0pNzeQWEh8wdbvBF_ysr5ZX2-qY079xVx-ZWh-an7MaTY1LZO5xMfDDVDNXaxuxgA8vo_U8KoClugY1atBxFEKAy7tptqDUhGTQE6GYjgzgv5YMc5fT0wFz5KWd2pCeaMtd4XkmcKx4cUkFFKDNM9aouRFCh3zBIzGiTn_r6qRVTldhaDK81dI4F_NytCWx7yCSsJjoe17jmkS4E9dX_dYXT3BQ8rlAzRyUkJUlOdW8Z1BoGH46JKXtl_kObUV4z5UheTCyFGcBVSh9K_dBnbQMXUWTigHJ9Ivz7i48IKvPJBO1RW9roB5lnNARnnAQCGSxFQGgfMy3tejQmL2A0LP3IrH_GK_8Am4jVI6r7OnL2unU-Hi24_FEb2FWv1kkS5dD165GXWCXRpKUY6gMt5iF4M2IaoTxXoWoVVRap_sZ5wLt_Whj8sRm2nxUZbIjQHIOFlvn6xdsuCLdWi47nmhVNi8v-URxcykPFDGEp1Q0SzTQ7OgMlwf9HfoeypA8uFEoq0roDBneYdMWkH6CVRZ1WEMsU5QIvTPAW-PDrGJV7yV8NfzgZYyG2rCoPv2jgcFeezmI3frEhdA==",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                521
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "b897b441b5f41e37ffd10a5f5c28e75868b4936fa4e86aaa887dde7bff97de10"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "python - <<'PY'\np='src/mcp/server/_streamable_http_modern.py'\ns=open(p).read()\ns=s.replace('''    # ASGI guarantees lowercase header names, so no case-folding here. A body\n    # without mirrored headers cannot violate this validation, so don't execute\n    # a potentially expensive tools/list handler for ordinary tools/call requests.\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        return None\n''','''    # ASGI guarantees lowercase header names, so no case-folding here.\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\n        return None\n''')\nopen(p,'w').write(s)\nPY\ngit diff -- src/mcp/server/_streamable_http_modern.py",
+            "tool_call_id": "call_p7SuRcmPhPIfh3rM7uX489CQ"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db2911c9887d289acecae8f601705",
+          "created": 1797108369,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The focused tests exposed an important semantic constraint: the protocol behavior currently rejects a present annotated argument when its required mirrored header is missing. Skipping listing whenever no header is supplied would silently break that guarantee, so that broad optimization is not valid. I\u2019ll restore that behavior rather than introduce a regression; a safe no-list optimization would require a by-name/catalog API or registration metadata that this low-level handler interface does not provide.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"python - <<'PY'\\np='src/mcp/server/_streamable_http_modern.py'\\ns=open(p).read()\\ns=s.replace('''    # ASGI guarantees lowercase header names, so no case-folding here. A body\\n    # without mirrored headers cannot violate this validation, so don't execute\\n    # a potentially expensive tools/list handler for ordinary tools/call requests.\\n    if not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        return None\\n''','''    # ASGI guarantees lowercase header names, so no case-folding here.\\n    if not arguments and not any(header.startswith(_MCP_PARAM_PREFIX_LOWER) for header in request.headers):\\n        # No argument values and no `Mcp-Param-*` headers: no declaration can be violated either way.\\n        return None\\n''')\\nopen(p,'w').write(s)\\nPY\\ngit diff -- src/mcp/server/_streamable_http_modern.py\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_p7SuRcmPhPIfh3rM7uX489CQ",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_0c76d4a83d5cb857006b1db291ba5087d2922f5df21103990e",
+                    "encrypted_content": "gAAAAABrHbKVmYRHsCWDJjVFlpDxpOhknT0NW7JnBaRh7kWVPDJNp5VR1M84-QqYZp1IvcjlCSgbbhoQttJcPx1qfHa3jVgDLaaFSK_ve83Np88scIydhRa8CAij33juKIhEdG7pAr6M0iB8zLIPYlVfHjxk13RSVrY_10fk95dmHS8gKQaed_pmD-4u6JyOYQ5iAVGoVnFK4KsEFpbxZ2zOZzfXT2J6eBLS6eRQNI3-kuhNmmCKg6fEADagj4W3j4fePN-fI6wD0mBQFXVLf7r2GhKu6T3yr7qlfqD8oojLGlTK_KnItse8sfRlyQWPkqUKfc5tLggifVBixq3cfieKevEE3cy2ZUL9iOVeesN4OZD5ZTLCCKKfOEc0e17ZD_hFf3He7SnMaoMmRk1kUOx5eyCC1RN6J3bbddQmm02bY6oSL5L-04STRzU7R49sje01SM8HtvaJuyJ5-zUYJ_440ChfSJWtjTa8mNWto7GpwMYbwVu5zQaYkE1BQgovICjb5VEixWNkHpnrXh4tIz1K9Gi7DUEt6mD_Zv12YarinoXO83PIc5YDrfBIwj39yb6ae6i9ZKfJMR4H4frZqsiNcDWA-wKjQ2-IE5TJ6F3yvjOpqAAxwlWH8aWTjB_yjv1cdEPeiY0LjhJolIwne7kaRF_REzhqng04Ve-p2rHykf53pjx4_lyU38tqdF81JbHbykJ2X8u2TAs3TonWH-i8LPe5LjO3AfO8v79kSeMEPVNa6FjPYxYyfXTucbJ2V7xh6eDskNYCrcm7Za0DqFmOyo1PnfkWsucfs-k3OZM1vifEbh39qEs3CcT0hjV0MFkyHi0Z8WT7oRbV0tGs43pMwArWBGrvnYmB9Rq0X_VRMrZACFubb40tPbI_6zBjTROvp0BK69rUSdtRjwjulP_lP4jb7lBlcPNamDSgQp_QOm7X2_myZjk_4yYgGCi9alDuUJQUJ-7wYxtB8zlX037QNjGsTEKOKG0RjO56UlEdqRlCre5QLRX_BlXA2M5_yaUDiRBAJ1plczn1JwHZH4p_mjIzUafPs9svtx3AfE4iQsftNVB64bbCD_Kuj0-mTVaAsI4KAXucnzr7eH0KuVszWWGGTC_kyzd0m13EtDW8wxYMhHt6bMBsoVhJ0rrs-FTdZTWMwyBIdVcytsQBAQ4cWeHFBG7szCcCArUcSRR4oXem79JCdeXqQU-H2-IrqhazzaTZWHWqUQEHY1U003_1I4pL0RSkHzt0yZitzlKUcLHlG2kAlUFqqEjiXLiLw0WE2zUpQIbVk7mQvGct2S1vvA6BqdU9kPlYwVnhx0j5nLEw1RrhJNlav-AEIBJWScDfGyTQg-_hFRYVabhGBDE4Ylq_lem7wPhuh2eij9hXgZS1w1LvVXYuQCh5GuMKNYVJEfZzYKnxMLQ7hT9A9ogJUgYKF52tAv935jam_cnirCEljJNXIvc_7YGdy_PQkN7uAZvkK1kuUyZ_N5Z01d3cGoDNY_2DUbWArDp4nLIs8ZPk8fw71D_8F3tUZlv6dMlDLRZKYj08uhr0QCQX51NVnGMegnkY6_d0atyEBHee9XT76HaHOZ_XVDFTcdj4u1m6x2REhSE3dUdrK0jV3VGNxy2WqjW2cEVWBQcEge9OUBDXda7K6eK_iJaUVxpL6EBN1ZrDph02qCUYbSqBzHxz5R5PkzvAdRRYnkomjEKodgweCMr13foJz1W4qgM3AxCg7QU104zalSSyl77S0C2S6VIZh3pozEFpw64tQUDnREZkRyoPtI_BoHDyT-QLrrVbqB2e-oDcf0Vo0-QkdB4l3WJlcIXp0Y_donmqX309nRc0KlS1aZNkxwmk-RdVpi4KEYYgKQGUQsisfz54QxyJ2XoASeGvY7x9eju43uAdmJImLQaVhxtdudXGI5wXufKXiSKsUbU8Ib8kUjWDWtnhWpAXwaw74TS183mpk70Ow91CDgvgevSMcAZTbplsWeZWn0R_1OQOPmNjP46VqeZCCWzHpNyYU2ZEgA5BNnBeLNB4Vhbx2XswVtSJwm_Dzidfh5CCZ5iMXVgBUR8lcLefOzHfgiAWZ7ge8DVC7Ohgg17kkh7XM1ma5ejjacOhshIMioJSziXq8RXwIf_3gNDkr53oO6RgzugMSvZHHyy1rB1eLxFvHVlQDPz0oNYRaH8rp_iD4NrhLD4AqkAC7IMwQ_acbpNzKm5rO5a7Rp4R4Djj4vvDJdJekXGfOSfG-SMgL537u1f2DrModL7qQ7UIQHky0C_BHPtCU7nkw3j-ovkTbsPTEUgCzSrFNGR_gqf2sj41Q_g_YcumQzWai7Cqe20IjphXNoN1NwVFZgtTG0RAj1lTQKF2_WGESjYH4QFZ-9u2Uio-oQ2pG7STTJ4ystBUuTnQQZzNURYE2AR3fcNSP207ISZTN06nTAEa1UMycVAIsX3sFk8Arg1OcbTFL2TMciNs0HigrOVKsftejm14wXrIh0uN8ctfOMbKhi0ArIo8i_nAUN8BVcdwkHP6b-70K86CSOXi3UKWi_l_rGHoKwkf5uqboEMHfsRABgJ5WVEy0QQCtlcHKpBID9HBg6mFatke2KkYxXY26JSNLexhS2g0NdpC5jVF0WF62poMTCR_hviXjTDFNUgA3L4FcFK6F5C6AEcFd23ml6L1jqfW-I2oWUuUkrTG7vU_3O1ACkTh7NxIiQzs0kHTJ22aLTRei4krPyvRhqUb_q3rmk-fKfVNjkrJEksyclJ4S0BY20O1B3tc858joSweU_QK3su2_uDIv3jrJLpJjL_XQ2l9igPEr674sJI1qSjF7NnQ0apGO_5xX5oPELYHWBSLQQ9JsJ8ZLR4y-LwNs7XDQHZ0SaJR8eQ1SuLRJIaQOUilpjJHtplB-woghCyE7t15cEtbbXo2nDEVtFEHEWo1LwlN7Ip-gIa1YAU7Wi4bpBsqHY_QERYc8n4U98GDEeS6XncPqLNhc_T4IdcLFpa8aiQcvkryjBJ2rvzTpYUlMbUYxLuwOU4hTYPo8-PNMWXBZL4garmO-TSeCWaZw_mNw1_1LAc3KH2lUHB3sK6uo-x8MFcDtDy0z18JCfjU6N_M6FlC7e6-kJFSHl8kwr5v8CGXbz8UMjwUpK83n769i0xOWbG-9UvSr_q3FsJJugKDw4n4QxzdeYmDbJyFh7U9CwUKpzLK7t0RgfvxFuJ7J6nd-6Ac__8sRK-166NIzZwSfeWiPH5AueVNnwAfEEBvPkinkQVfLk8hh2Zibx-A9ZZ7rQpKcopTeKbb03TnXmGWv083EHXtGQENlpeZZp56uSge2yEwXLGtJpLvypxf7rJ2XrQIVU_lJn1gdgep5B9Qxv5X8K1FMw0NEGuPH-VBAnZW6jsiiC8B-XkQLH8ciWzOqsi8hGiAiHvN8G25pkU3VKpkhOR06frysxbofuvJTfm-AeFwHIerdnBBg-83x5qNAaeCbWYq_zKaeUPC2Ao4UxmfnHGg6jH3ioHKkXWiEJbSoMKfu1W_5emPalbiuqQBVEIY7Mp88H5mHmmxXMFyFXecR-r5blEfvAjLMYkvRgpnkCvzTr5RjU-D5llK0Jymr_8Wh3jszfDM46L9Fc-ltE3ggHY08iHhc3edEAl6DFMwXujbtP6ogNXQt6NRPc5Pupui1ZaAeUly6MLzy5GfHjYw-sqUUtIRgUcND_h4e8DcpTWHVpx0gzsjNUkAfOW0q1HZVrQqGoJ14WFD6vvMGop5q7LAmbiW3wuhB_VbrCrOTiaYXSzB2j0vlYpSB4dWqTENYnuTplRVXiWO0AiWZmEivg9K7G1Vng5ctXUVUrklWGwnzTYA7NAuzuKPHEgFitHvbPVROK5NsERx0VqCqYoG-Wqh3fqKwvvMtQpVlCNYk7sndCMhYZl62bLBU7B4DGB7XANPK5qwoMpOQsnSKwpq1wIXUbkc5TXY-Ss7P3rDzImdxFU1U3Q0tFBfjKuE2CM-aEZZU0WawiC1SVZupLc2P_jTOWDIDP7VuyRQE3InuJf3Jd7Q0dZieBjEUz4EXVbvUspkCiZLcsqqUVfqbvjU5gvalNmse8rhSL_4kaAh-tu8eV_vbxTEOzdSUYy20R7ciixD1MtdKMsGG9pcK4L2bADqPOREv3aSa62yIDaKqYIIVGI6jSOPXMboTyCEpmKRL_92y3VKP2NVY3FcijHofFl00R3DdoVpyCl-RY_ez4Z7lGwnWfZip5aTnHrsFlay9GuZsiyoAjhZsyaNoB0jClc3WC8XvgBfkl6brNG-PLpbIhyq0CwNVNwnST3Zock8W5RrmKEUuBE9GnWhK5VbXoJj1P3uXiZvWAJ_VxnRFfRPAWewB95U0GF6uuy78wjIg54pmnp5rlWyXqprOi13JNkqVBrjIOa4tmd5YwQjscHxOV4vFmrowGE_M0u4iPwLSPFgUWEprngAqec5NNITL9WXBwmzI0DQNwXnG4OMDSJY74hVdWuWAxO8HGA10SRPpe8_xu68ETi0FSHxYE4YBxbP_Y88VL0zYKWJAH8uLVUPebOccT4MCd4h-3afFye8ZLNNq4yX03IT5n0EOqijsC3JE5ENttLxEHZk0Eg2O-JlEaHcJwXybRy58SvAYRqYpzDK8K2uydYGEDfKAY_EtXcGC3WoJ4DVlIrFmogoECxWRJEYKZinrq9_l03i5oLpGbtFVn2dxo39N540BFrJycI23QzgzCSguM7NKj9mpMn5s9rt2BEz50wtvmnYIyt0aR1NAprCxkkKl8X8P_TaKn5Pt5nRUpeYTlBap0n8wB2eAmK6TIYFCzMS4OH9cN8q36_8_b3psu4U3lifLVGWqBdZmc813mO--AbHFT7OrHJ4RuNkyqzAi0ic9jTyJIIueKBp7KVQa6zlcAIgmYyKinJNuwu52Mq1Vk8oYUyUh9xdSBVkFOkB4FhbSn-emXoPuLqtxm-QsWrqaQKNeSveKvutACmgXtci_zQTpm7peX1Cyn84BFD351vmRvWMdGuZitnrO7zCELS9u8GsSpdNZfrMMjs1QsFq2anPHr7PXXKG8tAASCpmsALCXIM2OcgGEghAbX2uvLKYgzL5GarmS57m2x5TcnoiNojTADVXPGxnlw6Tm_z0QE-L4i0ecLVOx3dSWW-x7z5A3VZURUzgdA1udi4wmDcLbTCLDxHmyt84nl-JwDD-jf6BdiQzIGIaQQLb1cUmvQvqP1AXmjZCTyI0Ifh5sG8cM974Lmle3W1pKztt2Y3YpOQfFPvkajfmHXrv3o1tLjHttpG-w1QvPEYJoakkqa67MY2LXjEZFoxjh-QmNPMVa68hXBpJx5scwfkpIdGrLxZU-FCf9Hu6ifEnqTnM93AYOJJjF9RqUhm7tCj3BOJRIAIrqGShRmveOOx7Gt0lmudjJXVfWsDQHSvFna9b3lb1zrb-UnZH5dmczKtek1Uu-WFjLjEgWjpNV0ZOmQwrGGUO9x89-jyDo4vSfnDAx9FMNBauj9sAzL3JYkETJae4ghjAbd4oxLH6Hc4sqR4US3taYkpsW0Ap3pFoNOzIxD4ALHlsptjWLDpKuhLNGg8qKtlxS3zb8W-xtCSj2N5dpvab3JdGb4GA-nLICjnkFEkKNoGo6DUttyFFYCByG4d-7yAYdVV21spots21r317Rgm4yqZWecdIunYuAafXnabH4HMxQhnuadV9Fxv6wNmhrM-6o2IlaqAE536r11Sq5I8ZJdGoYrGJ6ZCiAAcyHshS4sTNh8kY-3byHEOB2ELSQcA75T-9GEZW24u7-sp4KSlLQeEd4M_ZLNQ0ZRXhZfCULvwelmyHYZJLTIxO21WFoWLwkFSF6CoUVTyEYdmJkV5W0pNzeQWEh8wdbvBF_ysr5ZX2-qY079xVx-ZWh-an7MaTY1LZO5xMfDDVDNXaxuxgA8vo_U8KoClugY1atBxFEKAy7tptqDUhGTQE6GYjgzgv5YMc5fT0wFz5KWd2pCeaMtd4XkmcKx4cUkFFKDNM9aouRFCh3zBIzGiTn_r6qRVTldhaDK81dI4F_NytCWx7yCSsJjoe17jmkS4E9dX_dYXT3BQ8rlAzRyUkJUlOdW8Z1BoGH46JKXtl_kObUV4z5UheTCyFGcBVSh9K_dBnbQMXUWTigHJ9Ivz7i48IKvPJBO1RW9roB5lnNARnnAQCGSxFQGgfMy3tejQmL2A0LP3IrH_GK_8Am4jVI6r7OnL2unU-Hi24_FEb2FWv1kkS5dD165GXWCXRpKUY6gMt5iF4M2IaoTxXoWoVVRap_sZ5wLt_Whj8sRm2nxUZbIjQHIOFlvn6xdsuCLdWi47nmhVNi8v-URxcykPFDGEp1Q0SzTQ7OgMlwf9HfoeypA8uFEoq0roDBneYdMWkH6CVRZ1WEMsU5QIvTPAW-PDrGJV7yV8NfzgZYyG2rCoPv2jgcFeezmI3frEhdA==",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          521
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "b897b441b5f41e37ffd10a5f5c28e75868b4936fa4e86aaa887dde7bff97de10"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 533,
+            "prompt_tokens": 11800,
+            "total_tokens": 12333,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 208,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 3815,
+              "cached_tokens": 7982,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 3815,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 3815,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000823495,
+        "timestamp": 1797108373.413656
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n</output>",
+      "extra": {
+        "raw_output": "",
+        "returncode": 0,
+        "timestamp": 1797108373.6048481,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_p7SuRcmPhPIfh3rM7uX489CQ",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** There is no safe source-only change identified with the present design: the server must learn from its tools/list schema both which arguments are annotated and whether a missing header is a violation. I\u2019ve restored the original code, leaving no diff; I\u2019ll now follow the required patch creation and submission steps, reporting that outcome plainly.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"git diff -- src/mcp/server/_streamable_http_modern.py > patch.txt\"}",
+            "name": "bash"
+          },
+          "id": "call_UkUJRmKWZlcehuf5XYSyIgSZ",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_0c76d4a83d5cb857006b1db2967cf087d29af5673340721cba",
+          "encrypted_content": "gAAAAABrHbKXC8MBu6tH2q92klSoBKZauCj8pHlAFVV420CKQCozxrPUKiZSRYb2Pd92fbs81g1LeCDGsk3raU3JkYRljrhanmoN-BFQQqhtFUNDNUJkU9ad1mCL7fd4Esxj_c9URHJHu4hfXT47bRescysEw4yKEXzzVXt_905uHbuqBanzt6T_W7-nqPtMvsjphOclfvdcFzMy0ki9WzG-T6tVe7jklyBbaqlggrKGmf6UOtWW3qTbNHTknFQmzppfygKLjnRmBQqsUejPC14o7Nwvl-sWs7-4aS2RoeZPfwNnztXGFnmJegNqO43rrQWznwXnwUxVih-2HDwHlXnB8BR3pX1yam29uOdV4nG33q08ERxSQvaToCpgNsFB-rQqtq2BmpnpkLxmiiF0cNms_2OYK61AXT8a-0UlJh1drhyOrE3AJ0if9F8b3h8HijNzIYRMF-usr5kVuKF38j8usOga4-a2Xh52i15ALmjYOw1CF6OKprJ80q_QtOD_VNt9TFEeD0IjiSklHsE9Wsdc6_SVJKlCYXPU7nkYoRd4BhhUEAF62Fiebd8VsFNr6unb_14E6AKyKSkmUfsksy3CZGFvT_rsNQTxFXKdBnGsUGwAuM4LwE0rwL6quxJf8f1ynlQBXL9mGr-jLhZI6ZVsWQH1IuMrUGA0qhPzbXpXdU1-NaSxQIZFI4EFVhS0EK0M4kDJeRfoC7fnOdKkCfdvcbOgPyfo3NdQvRgedHpor-Qz8486g13jmCz3taC6abp1d6WD8_Gw2Bw_qb13roRGIFEl2gUj6B5U9Xs2kglPXI6sQScc4r8M_uwIfP0_Cew3n5HeyzX8R_bjeXUOK7-zPOR2watIlrLGstxhDbKIJk1_J2PMGwfRS2MLWhpLlXm9Rczl5OKgpu8rM_Gv7u0M0FPbt3vAbbxZLFUKv1gwF9z4XNbHBxfIbThKMu-Byy_LhkB5BxjGhV_Uhokfijq5J6cxZuOnqXteZtWgRMmFjLO8VNVlIG4MObh1Ai8xKnv5P-2T_GJDubJTiCefm0F3K3dd0sicAVze0CuPCwRKa-DgmbRH0C1Ws4tWmH_tokYehGzIqGpu_jPoDAsfGVst5HgMXwgXXY-VG9gU9xL_f6vJHN8z8kQ2-uIb1AXFEhOU6SODuBNWrCmyur6BkmfD2W2PAfK6qrZAS_v00g4i-T4i13gwl_vGqcPL6ZXYXSs8e-5pQ4cOdVZGBJRNl-u4ivkhBVlrrZ8pMOD6auhBJDxFrv0KuV8NdRH7uqQ46eQTq4sRFeZMLSSiK6RaADUVu0rq1qYuXvQ2I8MCQYTh1C4bJYxFHo1U5YSNxqStUwsyROq8w7cORemSBWbPHKjcj4KxKjhUinM545VVI5CzEKtFtLaIolZZwFNWHiMnDJOCdk7qJ5w-t8yH0NOBMancOkdTYQwFocotlQ0e2VpzKL6_Xq1zAC32V9S8MH9LYN3RD4SdsGgrWZw36ZJw0OIwEL1sYHiMGLpryPXcQGLDLLcWi4gJNKor3ngqpQd8FiRTAfp5gpf-F8vaBgORcR724WoYldZfamu1_ADvbXko7VjEgWzVb8EYS9YLpPuDDw0kPFZAavTPn7Uw8lFEuyL5NrAHW8E_2vmNAt0jSBQJz0wR92wZJB9RA2zdUTfw-3y0Mnoxim8kK-0NqOXgmyPsEWsn0-zdTJmT9eMrgrdteWJE6geQmxJm7PW3nogjzYx15CZ1Zf4TRmQUVAEhVVSUvme4n8rZiW7mrnQFiizieZF6jMoMd-uYIMMfxsZytVJeOl1V56k0KTD2YP6OHimOWEmBDn6a9A1lt4LNZI18CIXMZMmJ3HxWIr4s6DaiP8QyJDF9M4o3sdmOfEJrOkmGmF1XVDgxOEzgXRRyhwSiZjytiQiVQiqjPXA55G90qMSWJP-liwEn9B34B0dTCFojlwyOIXLvXJECW5CaO06HxKtuKgJIyFVpgAbsoz-B_braAu6Xw_NWJkpt4EGs-Nw3hYUEfUP43ShBrbxEeX-ArB4TAOtFZhxTHRu6P0jNMuLgP_C5pB-HPdkGT8J2eGH3Kzp-JUcNUCMVnz-D288tfgEcTMQ89hre-BL-jiQ8etyvbhGdCSugl6X38JZdeyVpIe2jw57fpxWuFg05KR88r1TS633Y9s5Uf20E6-v1GirmUh_8c7XmZRHraWI_u2Co6mm1s26XpZ6DUN86Gq-R66G8bJ11QXv_o7U455ABr8ahgZ9nLyh69LgzQA94jwUXdNSYYAajn1lDwfiIInlT1to_hm5xiuQgHGDIBzp7-EwJhP9JiDNwKRgQEbKL10KuWgWvovr6YLFZBqFktE9GunMQ_pJ9gNGNQWbRdfbJ73aFgpoyNEypLcor9Uwl_OZ4BhwdetgqdjK21dUxPY4EljNar0Wk0KA3m84_Wczn37Of2_pQLzX4bsSlxG-bs8hkcg7htHpYTjoOStIyXbxRoOFGY1XZqAqrnh-i-Ql445Iv9SiCzLhrcyYCauUEYp3vrNifNpjBEXn8qjcrJpjt_ycv4-37M4_wPQI06gomFAmL4Q7WOOk9Tdz0hfljO-MlsPCZYPZFhsoBRZQBpOqwqGmWQAyj94LEZsBO7bQtVnWc_TAlCiFKLuldmZbidXNiQTZhu_Fe_Lo021bdxkHqNSmobN5BDSfooKPO866xgsSzu0AMlH2mrnqvTaBqOxnipsTA0KwLMR5GWp4IzUFEUBOdkmjk5ilFTsAVq27Ll2o62nNI2Gnf7ZSTKLHJjOXPRpMEz7jbhaMWjU7SnFvKDd5QMEia8fmA7ZECuvfnHpm9Qc4ndk_bgsXiDq8Bl5WMfLYzYWnHCKgTIqHQRprNRr_gw2kNyF907dECQJvPJxAxSNl2uqwzRBZkRiubzT0bJhK874vYhEYa-ANg5MgaeGmx0tqHpcrQNS4wK7Tr3yzLDbNhoyxZg2SC2qt1KBOG5Ys4Dl3A-oFWtEtZpr-xhAhh26wWEzH_xRVOwS1HDaTqfinI1esLwABKk3VmNWIFAoHx3d_EMb_kbA40_EkOIF5nqbWF2AFIofSDDNBX5Vzeiba2VKEr-5FNJ9JLv-rIjawvNVmBzjmUlAhQzx1JZj6qgSp8OLYKDbVJ7m2WXeiKoqJqqtlahuf1R9OR6ovfY-i3CzOw-aJnpOzMUQPVD_6dlq2i2NYUvQi6yNqxr9BTNZsEt7BgIupn1SeJQHHSTBldIAb20AcA4znyEP3t-W69OqpgwffIzdYOt_YteUtPDagkrbDraiunMwovu7jFosSXOOqTq2_bvHijOxlulgBAy_06Jn8JWYwpK3GVCJxBaVZ6eHFXTKxdzV4hRlxsoqJlVW_uhOSPkN9aoh24xc5EPFqeOE-hlYtYanNDIWCON9PfPFxG2Ox07DGU2DXm8q2Num_eVs_w-dnm23pWduHAWybOp2mm4gtMdwM_ZMp0lnfqXOY7jAM38J6Vy8ZyhKat2Ec6u_1nJnYUic7DOLTjSN1r8whcPpafRG8kf-wFlYGl58_U-J4oq7hxP-H1Gth9Zj0RwZ-TqwG5enJKyqvvPNEJVnE19DDVFaEGndlf6JGa-gm6az8PZV1FN5PpSuULIS3aCOIPhhFMTX2qAei26aih8BxddizYm-6LDVC5mG-0jcjz0MFUQiAWHsrJsMmrEMgIFjTYA0XME87fovrKd-6ifpzAYVgJENiy_Ee1dh1geWSbINGh4zM6ICa-3yEQQh1BkLD-DwEOemtApSfj8Rs8XQoM6oJhyGQAUNw1fyUyXyb_",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                361
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "72a7532351054e524b2e4e6a08cb3574594e1efb39aa07f68fe98324cc33821e"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "git diff -- src/mcp/server/_streamable_http_modern.py > patch.txt",
+            "tool_call_id": "call_UkUJRmKWZlcehuf5XYSyIgSZ"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db295d75c87d298c47dc110bdabbe",
+          "created": 1797108373,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** There is no safe source-only change identified with the present design: the server must learn from its tools/list schema both which arguments are annotated and whether a missing header is a violation. I\u2019ve restored the original code, leaving no diff; I\u2019ll now follow the required patch creation and submission steps, reporting that outcome plainly.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"git diff -- src/mcp/server/_streamable_http_modern.py > patch.txt\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_UkUJRmKWZlcehuf5XYSyIgSZ",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_0c76d4a83d5cb857006b1db2967cf087d29af5673340721cba",
+                    "encrypted_content": "gAAAAABrHbKXC8MBu6tH2q92klSoBKZauCj8pHlAFVV420CKQCozxrPUKiZSRYb2Pd92fbs81g1LeCDGsk3raU3JkYRljrhanmoN-BFQQqhtFUNDNUJkU9ad1mCL7fd4Esxj_c9URHJHu4hfXT47bRescysEw4yKEXzzVXt_905uHbuqBanzt6T_W7-nqPtMvsjphOclfvdcFzMy0ki9WzG-T6tVe7jklyBbaqlggrKGmf6UOtWW3qTbNHTknFQmzppfygKLjnRmBQqsUejPC14o7Nwvl-sWs7-4aS2RoeZPfwNnztXGFnmJegNqO43rrQWznwXnwUxVih-2HDwHlXnB8BR3pX1yam29uOdV4nG33q08ERxSQvaToCpgNsFB-rQqtq2BmpnpkLxmiiF0cNms_2OYK61AXT8a-0UlJh1drhyOrE3AJ0if9F8b3h8HijNzIYRMF-usr5kVuKF38j8usOga4-a2Xh52i15ALmjYOw1CF6OKprJ80q_QtOD_VNt9TFEeD0IjiSklHsE9Wsdc6_SVJKlCYXPU7nkYoRd4BhhUEAF62Fiebd8VsFNr6unb_14E6AKyKSkmUfsksy3CZGFvT_rsNQTxFXKdBnGsUGwAuM4LwE0rwL6quxJf8f1ynlQBXL9mGr-jLhZI6ZVsWQH1IuMrUGA0qhPzbXpXdU1-NaSxQIZFI4EFVhS0EK0M4kDJeRfoC7fnOdKkCfdvcbOgPyfo3NdQvRgedHpor-Qz8486g13jmCz3taC6abp1d6WD8_Gw2Bw_qb13roRGIFEl2gUj6B5U9Xs2kglPXI6sQScc4r8M_uwIfP0_Cew3n5HeyzX8R_bjeXUOK7-zPOR2watIlrLGstxhDbKIJk1_J2PMGwfRS2MLWhpLlXm9Rczl5OKgpu8rM_Gv7u0M0FPbt3vAbbxZLFUKv1gwF9z4XNbHBxfIbThKMu-Byy_LhkB5BxjGhV_Uhokfijq5J6cxZuOnqXteZtWgRMmFjLO8VNVlIG4MObh1Ai8xKnv5P-2T_GJDubJTiCefm0F3K3dd0sicAVze0CuPCwRKa-DgmbRH0C1Ws4tWmH_tokYehGzIqGpu_jPoDAsfGVst5HgMXwgXXY-VG9gU9xL_f6vJHN8z8kQ2-uIb1AXFEhOU6SODuBNWrCmyur6BkmfD2W2PAfK6qrZAS_v00g4i-T4i13gwl_vGqcPL6ZXYXSs8e-5pQ4cOdVZGBJRNl-u4ivkhBVlrrZ8pMOD6auhBJDxFrv0KuV8NdRH7uqQ46eQTq4sRFeZMLSSiK6RaADUVu0rq1qYuXvQ2I8MCQYTh1C4bJYxFHo1U5YSNxqStUwsyROq8w7cORemSBWbPHKjcj4KxKjhUinM545VVI5CzEKtFtLaIolZZwFNWHiMnDJOCdk7qJ5w-t8yH0NOBMancOkdTYQwFocotlQ0e2VpzKL6_Xq1zAC32V9S8MH9LYN3RD4SdsGgrWZw36ZJw0OIwEL1sYHiMGLpryPXcQGLDLLcWi4gJNKor3ngqpQd8FiRTAfp5gpf-F8vaBgORcR724WoYldZfamu1_ADvbXko7VjEgWzVb8EYS9YLpPuDDw0kPFZAavTPn7Uw8lFEuyL5NrAHW8E_2vmNAt0jSBQJz0wR92wZJB9RA2zdUTfw-3y0Mnoxim8kK-0NqOXgmyPsEWsn0-zdTJmT9eMrgrdteWJE6geQmxJm7PW3nogjzYx15CZ1Zf4TRmQUVAEhVVSUvme4n8rZiW7mrnQFiizieZF6jMoMd-uYIMMfxsZytVJeOl1V56k0KTD2YP6OHimOWEmBDn6a9A1lt4LNZI18CIXMZMmJ3HxWIr4s6DaiP8QyJDF9M4o3sdmOfEJrOkmGmF1XVDgxOEzgXRRyhwSiZjytiQiVQiqjPXA55G90qMSWJP-liwEn9B34B0dTCFojlwyOIXLvXJECW5CaO06HxKtuKgJIyFVpgAbsoz-B_braAu6Xw_NWJkpt4EGs-Nw3hYUEfUP43ShBrbxEeX-ArB4TAOtFZhxTHRu6P0jNMuLgP_C5pB-HPdkGT8J2eGH3Kzp-JUcNUCMVnz-D288tfgEcTMQ89hre-BL-jiQ8etyvbhGdCSugl6X38JZdeyVpIe2jw57fpxWuFg05KR88r1TS633Y9s5Uf20E6-v1GirmUh_8c7XmZRHraWI_u2Co6mm1s26XpZ6DUN86Gq-R66G8bJ11QXv_o7U455ABr8ahgZ9nLyh69LgzQA94jwUXdNSYYAajn1lDwfiIInlT1to_hm5xiuQgHGDIBzp7-EwJhP9JiDNwKRgQEbKL10KuWgWvovr6YLFZBqFktE9GunMQ_pJ9gNGNQWbRdfbJ73aFgpoyNEypLcor9Uwl_OZ4BhwdetgqdjK21dUxPY4EljNar0Wk0KA3m84_Wczn37Of2_pQLzX4bsSlxG-bs8hkcg7htHpYTjoOStIyXbxRoOFGY1XZqAqrnh-i-Ql445Iv9SiCzLhrcyYCauUEYp3vrNifNpjBEXn8qjcrJpjt_ycv4-37M4_wPQI06gomFAmL4Q7WOOk9Tdz0hfljO-MlsPCZYPZFhsoBRZQBpOqwqGmWQAyj94LEZsBO7bQtVnWc_TAlCiFKLuldmZbidXNiQTZhu_Fe_Lo021bdxkHqNSmobN5BDSfooKPO866xgsSzu0AMlH2mrnqvTaBqOxnipsTA0KwLMR5GWp4IzUFEUBOdkmjk5ilFTsAVq27Ll2o62nNI2Gnf7ZSTKLHJjOXPRpMEz7jbhaMWjU7SnFvKDd5QMEia8fmA7ZECuvfnHpm9Qc4ndk_bgsXiDq8Bl5WMfLYzYWnHCKgTIqHQRprNRr_gw2kNyF907dECQJvPJxAxSNl2uqwzRBZkRiubzT0bJhK874vYhEYa-ANg5MgaeGmx0tqHpcrQNS4wK7Tr3yzLDbNhoyxZg2SC2qt1KBOG5Ys4Dl3A-oFWtEtZpr-xhAhh26wWEzH_xRVOwS1HDaTqfinI1esLwABKk3VmNWIFAoHx3d_EMb_kbA40_EkOIF5nqbWF2AFIofSDDNBX5Vzeiba2VKEr-5FNJ9JLv-rIjawvNVmBzjmUlAhQzx1JZj6qgSp8OLYKDbVJ7m2WXeiKoqJqqtlahuf1R9OR6ovfY-i3CzOw-aJnpOzMUQPVD_6dlq2i2NYUvQi6yNqxr9BTNZsEt7BgIupn1SeJQHHSTBldIAb20AcA4znyEP3t-W69OqpgwffIzdYOt_YteUtPDagkrbDraiunMwovu7jFosSXOOqTq2_bvHijOxlulgBAy_06Jn8JWYwpK3GVCJxBaVZ6eHFXTKxdzV4hRlxsoqJlVW_uhOSPkN9aoh24xc5EPFqeOE-hlYtYanNDIWCON9PfPFxG2Ox07DGU2DXm8q2Num_eVs_w-dnm23pWduHAWybOp2mm4gtMdwM_ZMp0lnfqXOY7jAM38J6Vy8ZyhKat2Ec6u_1nJnYUic7DOLTjSN1r8whcPpafRG8kf-wFlYGl58_U-J4oq7hxP-H1Gth9Zj0RwZ-TqwG5enJKyqvvPNEJVnE19DDVFaEGndlf6JGa-gm6az8PZV1FN5PpSuULIS3aCOIPhhFMTX2qAei26aih8BxddizYm-6LDVC5mG-0jcjz0MFUQiAWHsrJsMmrEMgIFjTYA0XME87fovrKd-6ifpzAYVgJENiy_Ee1dh1geWSbINGh4zM6ICa-3yEQQh1BkLD-DwEOemtApSfj8Rs8XQoM6oJhyGQAUNw1fyUyXyb_",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          361
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "72a7532351054e524b2e4e6a08cb3574594e1efb39aa07f68fe98324cc33821e"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 130,
+            "prompt_tokens": 12359,
+            "total_tokens": 12489,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 18,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 559,
+              "cached_tokens": 11797,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 559,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 559,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000253145,
+        "timestamp": 1797108375.827751
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n</output>",
+      "extra": {
+        "raw_output": "",
+        "returncode": 0,
+        "timestamp": 1797108375.9587688,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_UkUJRmKWZlcehuf5XYSyIgSZ",
+      "role": "tool"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cat patch.txt\"}",
+            "name": "bash"
+          },
+          "id": "call_IgU1ufYADa83M6oIsWulHHGW",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "6446e98bd4ebc75343926a1e5154e4be88771369e646f11ddb230c343284f28b"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cat patch.txt",
+            "tool_call_id": "call_IgU1ufYADa83M6oIsWulHHGW"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db298085887d29ddfa4635677e7a5",
+          "created": 1797108375,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cat patch.txt\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_IgU1ufYADa83M6oIsWulHHGW",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "6446e98bd4ebc75343926a1e5154e4be88771369e646f11ddb230c343284f28b"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 20,
+            "prompt_tokens": 12515,
+            "total_tokens": 12535,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 156,
+              "cached_tokens": 12356,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 156,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 156,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00015335999999999998,
+        "timestamp": 1797108377.567266
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n</output>",
+      "extra": {
+        "raw_output": "",
+        "returncode": 0,
+        "timestamp": 1797108377.695498,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_IgU1ufYADa83M6oIsWulHHGW",
+      "role": "tool"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\"}",
+            "name": "bash"
+          },
+          "id": "call_6B5e9Zy2tylRoQpHjoE4lnUr",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "1c6cf5826d13f190ef6baae331714aa828f11778d54865a647f47e9616a5716f"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt",
+            "tool_call_id": "call_6B5e9Zy2tylRoQpHjoE4lnUr"
+          }
+        ],
+        "response": {
+          "id": "resp_0c76d4a83d5cb857006b1db299c71887d2977d6a7af9bfb810",
+          "created": 1797108377,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_6B5e9Zy2tylRoQpHjoE4lnUr",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "1c6cf5826d13f190ef6baae331714aa828f11778d54865a647f47e9616a5716f"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 29,
+            "prompt_tokens": 12561,
+            "total_tokens": 12590,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 46,
+              "cached_tokens": 12512,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 46,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 46,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00014567,
+        "timestamp": 1797108379.425167
+      }
+    },
+    {
+      "role": "exit",
+      "content": "",
+      "extra": {
+        "exit_status": "Submitted",
+        "submission": ""
+      }
+    }
+  ],
+  "trajectory_format": "mini-swe-agent-1.1",
+  "instance_id": "modelcontextprotocol__python-sdk-3630"
+}

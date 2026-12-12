@@ -1,0 +1,1302 @@
+{
+  "info": {
+    "model_stats": {
+      "instance_cost": 0.00203723,
+      "api_calls": 8
+    },
+    "config": {
+      "agent": {
+        "system_template": "You are a helpful assistant that can interact with a computer shell to solve programming tasks.\n",
+        "instance_template": "<pr_description>\nConsider the following PR description:\n{{task}}\n</pr_description>\n\n<instructions>\n# Task Instructions\n\n## Overview\n\nYou're a software engineer interacting continuously with a computer by submitting commands.\nYou'll be helping implement necessary changes to meet requirements in the PR description.\nYour task is specifically to make changes to non-test files in the current directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.\n<IMPORTANT>This is an interactive process where you will think and issue AT LEAST ONE command, see the result, then think and issue your next command(s).</important>\n\nFor each response:\n\n1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish\n2. Provide one or more bash tool calls to execute\n\n## Important Boundaries\n\n- MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)\n- DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)\n\n## Recommended Workflow\n\n1. Analyze the codebase by finding and reading relevant files\n2. Create a script to reproduce the issue\n3. Edit the source code to resolve the issue\n4. Verify your fix works by running your script again\n5. Test edge cases to ensure your fix is robust\n\n## Command Execution Rules\n\nYou are operating in an environment where\n\n1. You issue at least one command\n2. The system executes the command(s) in a subshell\n3. You see the result(s)\n4. You write your next command(s)\n\nEach response should include:\n\n1. **Reasoning text** where you explain your analysis and plan\n2. At least one tool call with your command\n\n**CRITICAL REQUIREMENTS:**\n\n- Your response SHOULD include reasoning text explaining what you're doing\n- Your response MUST include AT LEAST ONE bash tool call. You can make MULTIPLE tool calls in a single response when the commands are independent (e.g., searching multiple files, reading different parts of the codebase).\n- Directory or environment variable changes are not persistent. Every action is executed in a new subshell.\n- However, you can prefix any action with `MY_ENV_VAR=MY_VALUE cd /path/to/working/dir && ...` or write/load environment variables from files\n\nExample of a CORRECT response:\n<example_response>\nI need to understand the Builder-related code. Let me find relevant files and check the project structure.\n\n[Makes multiple bash tool calls: {\"command\": \"ls -la\"}, {\"command\": \"find src -name '*.java' | grep -i builder\"}, {\"command\": \"cat README.md | head -50\"}]\n</example_response>\n\n## Environment Details\n\n- You have a full Linux shell environment\n- Always use non-interactive flags (-y, -f) for commands\n- Avoid interactive tools like vi, nano, or any that require user input\n- You can use bash commands or invoke any tool that is available in the environment\n- You can also create new tools or scripts to help you with the task\n- If a tool isn't available, you can also install it\n\n## Submission\n\nWhen you've completed your work, you MUST submit your changes as a git patch.\nFollow these steps IN ORDER, with SEPARATE commands:\n\nStep 1: Create the patch file\nRun `git diff -- path/to/file1 path/to/file2 > patch.txt` listing only the source files you modified.\nDo NOT commit your changes.\n\n<IMPORTANT>\nThe patch must only contain changes to the specific source files you modified to fix the issue.\nDo not submit file creations or changes to any of the following files:\n\n- test and reproduction files\n- helper scripts, tests, or tools that you created\n- installation, build, packaging, configuration, or setup scripts unless they are directly part of the issue you were fixing (you can assume that the environment is already set up for your client)\n- binary or compiled files\n</IMPORTANT>\n\nStep 2: Verify your patch\nInspect patch.txt to confirm it only contains your intended changes and headers show `--- a/` and `+++ b/` paths.\n\nStep 3: Submit (EXACT command required)\nYou MUST use this EXACT command to submit:\n\n```bash\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\n```\n\nIf the command fails (nonzero exit status), it will not submit.\n\n<CRITICAL>\n- Creating/viewing the patch and submitting it MUST be separate commands (not combined with &&).\n- If you modify patch.txt after verifying, you SHOULD verify again before submitting.\n- You CANNOT continue working (reading, editing, testing) in any way on this task after submitting.\n</CRITICAL>\n</instructions>\n",
+        "step_limit": 75,
+        "cost_limit": 0.3,
+        "output_path": null
+      },
+      "agent_type": "minisweagent.run.benchmarks.swebench.ProgressTrackingAgent",
+      "model": {
+        "model_name": "openai/gpt-6-luna",
+        "model_kwargs": {
+          "drop_params": true,
+          "temperature": 0.0,
+          "parallel_tool_calls": true,
+          "reasoning_effort": "low"
+        },
+        "litellm_model_registry": null,
+        "set_cache_control": null,
+        "cost_tracking": "default",
+        "format_error_template": "Tool call error:\n\n<error>\n{{error}}\n</error>\n\nHere is general guidance on how to submit correct toolcalls:\n\nEvery response needs to use the 'bash' tool at least once to execute commands.\n\nCall the bash tool with your command as the argument:\n- Tool: bash\n- Arguments: {\"command\": \"your_command_here\"}\n\nIf you have completed your assignment, please consult the first message about how to\nsubmit your solution (you will not be able to continue working on this task after that).\n",
+        "observation_template": "{% if output.exception_info -%}\n<exception>{{output.exception_info}}</exception>\n{% endif -%}\n<returncode>{{output.returncode}}</returncode>\n{% if output.output | length < 10000 -%}\n<output>\n{{ output.output -}}\n</output>\n{%- else -%}\n<warning>\nThe output of your last command was too long.\nPlease try a different command that produces less output.\nIf you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.\nIf you're using grep or find and it produced too much output, you can use a more selective search pattern.\nIf you really need to see something from the full command's output, you can redirect output to a file and then search in that file.\n</warning>\n{%- set elided_chars = output.output | length - 10000 -%}\n<output_head>\n{{ output.output[:5000] }}\n</output_head>\n<elided_chars>\n{{ elided_chars }} characters elided\n</elided_chars>\n<output_tail>\n{{ output.output[-5000:] }}\n</output_tail>\n{%- endif -%}\n",
+        "multimodal_regex": ""
+      },
+      "model_type": "minisweagent.models.litellm_model.LitellmModel",
+      "environment": {
+        "image": "swebench/sweb.eval.x86_64.modelcontextprotocol_1776_python-sdk-3626:latest",
+        "cwd": "/testbed",
+        "env": {
+          "PAGER": "cat",
+          "MANPAGER": "cat",
+          "LESS": "-R",
+          "PIP_PROGRESS_BAR": "off",
+          "TQDM_DISABLE": "1"
+        },
+        "forward_env": [],
+        "timeout": 60,
+        "executable": "docker",
+        "run_args": [
+          "--rm"
+        ],
+        "container_timeout": "2h",
+        "pull_timeout": 120,
+        "interpreter": [
+          "bash",
+          "-c"
+        ]
+      },
+      "environment_type": "minisweagent.environments.docker.DockerEnvironment"
+    },
+    "mini_version": "2.2.8",
+    "exit_status": "Submitted",
+    "submission": "diff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n"
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a helpful assistant that can interact with a computer shell to solve programming tasks."
+    },
+    {
+      "role": "user",
+      "content": "<pr_description>\nConsider the following PR description:\n[v2] Allow MCPServer to disable subscriptions/listen\n### Initial Checks\n\n- [x] I confirm that I'm using the newest release of my line (the latest 2.x, or the latest 1.x if I'm still on v1)\n- [x] I confirm that I searched for my issue in https://github.com/modelcontextprotocol/python-sdk/issues before opening this issue\n\n### Release line\n\n2.x (current stable)\n\n### Description\n\n#### What happened?\n`MCPServer` always installs a `subscriptions/listen` handler:\n```python\non_subscriptions_listen=ListenHandler(self._subscriptions)\n```\nThe constructor exposes `subscriptions: SubscriptionBus | None = None`, but `None` creates an `InMemorySubscriptionBus`; it does not disable subscriptions.\n\nThis causes `server/discover` to advertise:\n```json\n{\n  \"tools\": {\"listChanged\": true},\n  \"prompts\": {\"listChanged\": true},\n  \"resources\": {\"listChanged\": true, \"subscribe\": true}\n}\n```\nOur MCP server has a static catalog and never publishes change notifications. It runs as a stateless Streamable HTTP server on AWS Lambda.\n\nClaude Code 2.1.235 automatically opened four subscriptions/listen streams during discovery. Each request followed the long-lived SSE path and held a Lambda invocation until timeout.\n\nWe currently reject these requests in ASGI middleware. This prevents the timeout, but the server still advertises subscription support, so clients continue attempting the requests.\n\nThe low-level Server supports disabling this correctly through:\n```python\nServer(..., on_subscriptions_listen=None)\n```\nThe high-level `MCPServer` has no equivalent public option. Removing the handler through `_lowlevel_server._request_handlers` works, but relies on private internals.\n\n#### What did you expect?\n``MCPServer`` should provide a supported opt-out, for example:\n```python\nMCPServer(..., subscriptions=False)\n```\nor:\n```python\nMCPServer(..., enable_subscriptions=False)\n```\nWhen disabled:\n- `subscriptions/listen` should not be registered.\n- server/discover should advertise the relevant change and subscription capabilities as false.\n- An unsolicited subscriptions/listen call should return Method not found.\n- Existing behavior should remain the default for compatibility.\nThis matches SEP-2575\u2019s stateless-first, \u201cpay as you go\u201d design. Long-lived streams should only be enabled when the server uses them.\n\n#### Area\n`Server`\n\n#### References\n- [SEP-2575](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md)\n- [Subscription implementation PR #3035](https://github.com/modelcontextprotocol/python-sdk/pull/3035)\n- [Capabilities issue #2896](https://github.com/modelcontextprotocol/python-sdk/issues/2896)\n\nAI assistance disclosure: I used an AI coding assistant to inspect the SDK source and help draft this report. I reviewed and verified the contents.\n\n### Example Code\n\n```Python\nfrom mcp.server import MCPServer\n\nserver = MCPServer(\"static-server\")\n\ncapabilities = server._lowlevel_server.get_capabilities(\n    protocol_version=\"2026-07-28\"\n)\n\nprint(capabilities.model_dump(by_alias=True, exclude_none=True))\n```\n\n### Python & MCP Python SDK\n\n```Text\nPython 3.11\nmcp 2.0.0\nAWS Lambda\nStreamable HTTP\njson_response=True\nstateless_http=True\n```\n\n</pr_description>\n\n<instructions>\n# Task Instructions\n\n## Overview\n\nYou're a software engineer interacting continuously with a computer by submitting commands.\nYou'll be helping implement necessary changes to meet requirements in the PR description.\nYour task is specifically to make changes to non-test files in the current directory in order to fix the issue described in the PR description in a way that is general and consistent with the codebase.\n<IMPORTANT>This is an interactive process where you will think and issue AT LEAST ONE command, see the result, then think and issue your next command(s).</important>\n\nFor each response:\n\n1. Include a THOUGHT section explaining your reasoning and what you're trying to accomplish\n2. Provide one or more bash tool calls to execute\n\n## Important Boundaries\n\n- MODIFY: Regular source code files in /testbed (this is the working directory for all your subsequent commands)\n- DO NOT MODIFY: Tests, configuration files (pyproject.toml, setup.cfg, etc.)\n\n## Recommended Workflow\n\n1. Analyze the codebase by finding and reading relevant files\n2. Create a script to reproduce the issue\n3. Edit the source code to resolve the issue\n4. Verify your fix works by running your script again\n5. Test edge cases to ensure your fix is robust\n\n## Command Execution Rules\n\nYou are operating in an environment where\n\n1. You issue at least one command\n2. The system executes the command(s) in a subshell\n3. You see the result(s)\n4. You write your next command(s)\n\nEach response should include:\n\n1. **Reasoning text** where you explain your analysis and plan\n2. At least one tool call with your command\n\n**CRITICAL REQUIREMENTS:**\n\n- Your response SHOULD include reasoning text explaining what you're doing\n- Your response MUST include AT LEAST ONE bash tool call. You can make MULTIPLE tool calls in a single response when the commands are independent (e.g., searching multiple files, reading different parts of the codebase).\n- Directory or environment variable changes are not persistent. Every action is executed in a new subshell.\n- However, you can prefix any action with `MY_ENV_VAR=MY_VALUE cd /path/to/working/dir && ...` or write/load environment variables from files\n\nExample of a CORRECT response:\n<example_response>\nI need to understand the Builder-related code. Let me find relevant files and check the project structure.\n\n[Makes multiple bash tool calls: {\"command\": \"ls -la\"}, {\"command\": \"find src -name '*.java' | grep -i builder\"}, {\"command\": \"cat README.md | head -50\"}]\n</example_response>\n\n## Environment Details\n\n- You have a full Linux shell environment\n- Always use non-interactive flags (-y, -f) for commands\n- Avoid interactive tools like vi, nano, or any that require user input\n- You can use bash commands or invoke any tool that is available in the environment\n- You can also create new tools or scripts to help you with the task\n- If a tool isn't available, you can also install it\n\n## Submission\n\nWhen you've completed your work, you MUST submit your changes as a git patch.\nFollow these steps IN ORDER, with SEPARATE commands:\n\nStep 1: Create the patch file\nRun `git diff -- path/to/file1 path/to/file2 > patch.txt` listing only the source files you modified.\nDo NOT commit your changes.\n\n<IMPORTANT>\nThe patch must only contain changes to the specific source files you modified to fix the issue.\nDo not submit file creations or changes to any of the following files:\n\n- test and reproduction files\n- helper scripts, tests, or tools that you created\n- installation, build, packaging, configuration, or setup scripts unless they are directly part of the issue you were fixing (you can assume that the environment is already set up for your client)\n- binary or compiled files\n</IMPORTANT>\n\nStep 2: Verify your patch\nInspect patch.txt to confirm it only contains your intended changes and headers show `--- a/` and `+++ b/` paths.\n\nStep 3: Submit (EXACT command required)\nYou MUST use this EXACT command to submit:\n\n```bash\necho COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\n```\n\nIf the command fails (nonzero exit status), it will not submit.\n\n<CRITICAL>\n- Creating/viewing the patch and submitting it MUST be separate commands (not combined with &&).\n- If you modify patch.txt after verifying, you SHOULD verify again before submitting.\n- You CANNOT continue working (reading, editing, testing) in any way on this task after submitting.\n</CRITICAL>\n</instructions>"
+    },
+    {
+      "content": "**THOUGHT:** I\u2019ll locate the high-level `MCPServer` constructor, its low-level server setup, and capability computation to see how subscriptions and list-change flags are currently wired. Then I\u2019ll add a public opt-out while preserving the existing default behavior.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && rg \\\"class MCPServer|on_subscriptions_listen|SubscriptionBus|listChanged|subscribe\\\" src\"}",
+            "name": "bash"
+          },
+          "id": "call_e68ed1318c30492dab76a494deafbf2e",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_073524ebf41d8dd7006b1db272558087d2a430f47906d6bf6f",
+          "encrypted_content": "gAAAAABrHbJyRDEEGYwLEAxPK-Gsph9sud3eB6UQu4H3SbGRl7Wn3GvgwjHMumIuI89TAgEdcCS0TE90eUGvwXQ7_aI40i5_m6KLFFl8alGVKTMGx4SKXPRGqtfy58ZECduXHtq_vXoEqpmi09Dcy_P5gHt0aibASPAHnUwpBfvFFVQwHlVg-M9Q9t0q4wlW6GpEDbPom23MSkMqu9hHBp7IEPc9NCGygv9s2Pd367G3k7Owc_z28H8bwQx16E04RWIzGAn-7G_Uz5CtOZNaafYoKeFUL6MWuz2MhHeOt2_xQqk8-u6pJWFyGHGqNinBeE4IYaWmPAkJywc4XcbIQmm4b8Fe4z-T5qz9va7aeI8uHmRb1YagNjKDUgaB0abtCAdwSt5zHxAZznQgttw1L7vKfn7xzJtveJR5cKcFAfX2EXae3pAJa5D8BN9UkCxYt8WwNAwoMxhTqSRXDwFF6cCogtbH8iYo7hvm4YXRXGL9Vyz0_z8R8EiYKALdSM4ozflWRtUk7CS2WYi3UJUx9y3pjYsXV4FQPWzzgsNTiTtNo2xKKe-4eQQJJ1i3W--b8DOTsoNQMa0HWdHn9F9txuKVHfe4QVyPqZXNSOnGkyWRCd29u6y-9f01ux2Cs_WZnyLAGzbqQTnNIMwA6rYG3fnCzW7Kjnp08-de9fejAggsuku1KzXOXtg9tnV4PLYFNhGnUDim5zyuf4-1ZjkJT0W4_WOLrdTNsjO7Xk8uOQY_JFjdTuULJR5CNzO5WrEeHizd7_FjPfQYcRDy_gBwdSRspNEK-dLLG1njGAYxVMn7pzY9gz4ptaVcLWOTSUdt00UKrBCP1QsjOh1lzO3LYS3hMM2HbhDgrjP7RlpmRxxg73c9vW2_IaZC8XfTBNNcQz8FDBj2DGfV_kuynqpY2wQSGBireF38zncf9kaG65MgtVK2qeDozU9gBXAvoNDsmTMjjbbzSXKG76B3DlW43SY931u9GgqCR7LMdWoc3JnloxPza3mw642PHmb0O4aiQTFMI3KMi4-Nwkd2K5DKhtGoo8Vygs2IHI9YH3kNJnA7Y9WOVatKDfdOilGu5tUO59ZUuTF0zMq6odeluBR8lNO3pCXDdZkGihjkU1X5mXlXql9ls2e-13Qavuk88VislX5lDY2s9q71q9JH-fzwoa0VXQ0665t-Vdn2GDaWXGqQigNm1TH0ma1f3tX-ZkMbrcHPV1PsiOweW3IA3i_sFewR68R0ickH3qBZZYRQyoK0K_dT4BADfGnmVN3SA1zQJ33ZG2IVxLeNaRi56MfG7KY9AwcGmfY-fSwu_FKHDAn8ciNY6nO-G6GwdYxz2_6tBtn2spzid_9_S9sCBIWSSH_hdGqBl6HnxAS6rdGqBuLcrM6pejV-BqILR9X-hXzRx9ZM0SoyaZXARTNvvDuaz0dZ0QP7kb8blPRh6BzPAmLggL79Ln38qgVna8Z2ddxD9Anv3ONz1RZnpm-9bqcjNdk8BtaPYvJPhA0sbZQoTt-ZCx66EF9XB834LKNboPzz-IzodUx1hcpvXAj-WMfOcQ18SV9V4QntrtBKt-haghrCfCkD7meQDZ0G1A_msQBb4ZJ1BNQp0XGV4dGkFTKmZmCw0yhvaPDtQ6jG6Y-8JFI8Ssgac_UrS0xxWe3nkTOBvJVRy1vaA1lAdkXBdO3ttBtSIc8Wz6sQwBoU9zUht44F6GRgc3eCkbVfl3RwiZN8SO0ApLL2Rx4XmABLLnVDzIae22NlI0f26zpX8BbcaWq7TYhdXwBruJ1P8Hqm3T6nREU7i7EI_nkSiGQFJqHU6e7yOKHPaZH-4-8K4rIGIITIzfjAkAY8tnhZM7na0Udq9ukcukxTPmJMvMHb5-FZNjFsu_i2V9gRrbWTkIjT8Q8K0DqPND7uvvWjhMyUpHFbetjgjv03BxuhTElR3NUBVo5sowrFEuGIxgdmTJvWnDFSlqVH9b9hIF3mPNPPhEUgr144wxYPJXAadX2HrGgkZP84pK2xHt6BFuIEKJe_N7HG4y56vT1eDnhMZz5sqG4QXrazmqN5-22dKz3xnEn9EgO4S4Gdxep7oO1UXjDKZvi13DMx2SBawpGYR7dP4u458B7tBHQDD8BiTKQ6eH6KQi15WfRaJm1eOmvEckPjDX8LtDk-qpS37s0ZjTUhL3-7fo_jagw-H4KGQel4H994J3Q2MnjD2cXd8bR9rGvvySZ_JmEvnU37C4GjnT3_-4rZfL80_MbzpnxMHyxs3yy9FhASI2EqiEHAQeofo-SEttldqCC4OmhAljGnTAomkNLNeK1RyL6wpqdwx5pftcBp3Bdt3dvLn14NTKoQovlVgbcizFCjjOgoFGOENyaQqdkFN4LGJMSzxYxCzE3dP3kFZAQIJFrPlFWmZ2TzpfOrTB5rgqQyM9MlrhS7LY2t_FRjcTdtOAOpat8HYm0AdSfvb_BeDF8cFU7plMBGaVxLlpKo9RBYfHlWiq3KFyWcqclphOQzpdVOa1QzyMYdI_A9typspwE6HyR5D3WoU4OzefI0xeFrAOPr9FpkbvgzJOIy5T9JtB9vVtLAnT52spZ5907ovJk5RP4zD49ErY0O2MXOTbgjFIRCIn4=",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                266
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "134d9b189b5df7ebcb7c58a57fb6eaf3687093e0a282cc5b0ae94d21975722cb"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && rg \"class MCPServer|on_subscriptions_listen|SubscriptionBus|listChanged|subscribe\" src",
+            "tool_call_id": "call_e68ed1318c30492dab76a494deafbf2e"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db272176887d2a00ef4430852c822",
+          "created": 1797108338,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** I\u2019ll locate the high-level `MCPServer` constructor, its low-level server setup, and capability computation to see how subscriptions and list-change flags are currently wired. Then I\u2019ll add a public opt-out while preserving the existing default behavior.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && rg \\\"class MCPServer|on_subscriptions_listen|SubscriptionBus|listChanged|subscribe\\\" src\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_e68ed1318c30492dab76a494deafbf2e",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_073524ebf41d8dd7006b1db272558087d2a430f47906d6bf6f",
+                    "encrypted_content": "gAAAAABrHbJyRDEEGYwLEAxPK-Gsph9sud3eB6UQu4H3SbGRl7Wn3GvgwjHMumIuI89TAgEdcCS0TE90eUGvwXQ7_aI40i5_m6KLFFl8alGVKTMGx4SKXPRGqtfy58ZECduXHtq_vXoEqpmi09Dcy_P5gHt0aibASPAHnUwpBfvFFVQwHlVg-M9Q9t0q4wlW6GpEDbPom23MSkMqu9hHBp7IEPc9NCGygv9s2Pd367G3k7Owc_z28H8bwQx16E04RWIzGAn-7G_Uz5CtOZNaafYoKeFUL6MWuz2MhHeOt2_xQqk8-u6pJWFyGHGqNinBeE4IYaWmPAkJywc4XcbIQmm4b8Fe4z-T5qz9va7aeI8uHmRb1YagNjKDUgaB0abtCAdwSt5zHxAZznQgttw1L7vKfn7xzJtveJR5cKcFAfX2EXae3pAJa5D8BN9UkCxYt8WwNAwoMxhTqSRXDwFF6cCogtbH8iYo7hvm4YXRXGL9Vyz0_z8R8EiYKALdSM4ozflWRtUk7CS2WYi3UJUx9y3pjYsXV4FQPWzzgsNTiTtNo2xKKe-4eQQJJ1i3W--b8DOTsoNQMa0HWdHn9F9txuKVHfe4QVyPqZXNSOnGkyWRCd29u6y-9f01ux2Cs_WZnyLAGzbqQTnNIMwA6rYG3fnCzW7Kjnp08-de9fejAggsuku1KzXOXtg9tnV4PLYFNhGnUDim5zyuf4-1ZjkJT0W4_WOLrdTNsjO7Xk8uOQY_JFjdTuULJR5CNzO5WrEeHizd7_FjPfQYcRDy_gBwdSRspNEK-dLLG1njGAYxVMn7pzY9gz4ptaVcLWOTSUdt00UKrBCP1QsjOh1lzO3LYS3hMM2HbhDgrjP7RlpmRxxg73c9vW2_IaZC8XfTBNNcQz8FDBj2DGfV_kuynqpY2wQSGBireF38zncf9kaG65MgtVK2qeDozU9gBXAvoNDsmTMjjbbzSXKG76B3DlW43SY931u9GgqCR7LMdWoc3JnloxPza3mw642PHmb0O4aiQTFMI3KMi4-Nwkd2K5DKhtGoo8Vygs2IHI9YH3kNJnA7Y9WOVatKDfdOilGu5tUO59ZUuTF0zMq6odeluBR8lNO3pCXDdZkGihjkU1X5mXlXql9ls2e-13Qavuk88VislX5lDY2s9q71q9JH-fzwoa0VXQ0665t-Vdn2GDaWXGqQigNm1TH0ma1f3tX-ZkMbrcHPV1PsiOweW3IA3i_sFewR68R0ickH3qBZZYRQyoK0K_dT4BADfGnmVN3SA1zQJ33ZG2IVxLeNaRi56MfG7KY9AwcGmfY-fSwu_FKHDAn8ciNY6nO-G6GwdYxz2_6tBtn2spzid_9_S9sCBIWSSH_hdGqBl6HnxAS6rdGqBuLcrM6pejV-BqILR9X-hXzRx9ZM0SoyaZXARTNvvDuaz0dZ0QP7kb8blPRh6BzPAmLggL79Ln38qgVna8Z2ddxD9Anv3ONz1RZnpm-9bqcjNdk8BtaPYvJPhA0sbZQoTt-ZCx66EF9XB834LKNboPzz-IzodUx1hcpvXAj-WMfOcQ18SV9V4QntrtBKt-haghrCfCkD7meQDZ0G1A_msQBb4ZJ1BNQp0XGV4dGkFTKmZmCw0yhvaPDtQ6jG6Y-8JFI8Ssgac_UrS0xxWe3nkTOBvJVRy1vaA1lAdkXBdO3ttBtSIc8Wz6sQwBoU9zUht44F6GRgc3eCkbVfl3RwiZN8SO0ApLL2Rx4XmABLLnVDzIae22NlI0f26zpX8BbcaWq7TYhdXwBruJ1P8Hqm3T6nREU7i7EI_nkSiGQFJqHU6e7yOKHPaZH-4-8K4rIGIITIzfjAkAY8tnhZM7na0Udq9ukcukxTPmJMvMHb5-FZNjFsu_i2V9gRrbWTkIjT8Q8K0DqPND7uvvWjhMyUpHFbetjgjv03BxuhTElR3NUBVo5sowrFEuGIxgdmTJvWnDFSlqVH9b9hIF3mPNPPhEUgr144wxYPJXAadX2HrGgkZP84pK2xHt6BFuIEKJe_N7HG4y56vT1eDnhMZz5sqG4QXrazmqN5-22dKz3xnEn9EgO4S4Gdxep7oO1UXjDKZvi13DMx2SBawpGYR7dP4u458B7tBHQDD8BiTKQ6eH6KQi15WfRaJm1eOmvEckPjDX8LtDk-qpS37s0ZjTUhL3-7fo_jagw-H4KGQel4H994J3Q2MnjD2cXd8bR9rGvvySZ_JmEvnU37C4GjnT3_-4rZfL80_MbzpnxMHyxs3yy9FhASI2EqiEHAQeofo-SEttldqCC4OmhAljGnTAomkNLNeK1RyL6wpqdwx5pftcBp3Bdt3dvLn14NTKoQovlVgbcizFCjjOgoFGOENyaQqdkFN4LGJMSzxYxCzE3dP3kFZAQIJFrPlFWmZ2TzpfOrTB5rgqQyM9MlrhS7LY2t_FRjcTdtOAOpat8HYm0AdSfvb_BeDF8cFU7plMBGaVxLlpKo9RBYfHlWiq3KFyWcqclphOQzpdVOa1QzyMYdI_A9typspwE6HyR5D3WoU4OzefI0xeFrAOPr9FpkbvgzJOIy5T9JtB9vVtLAnT52spZ5907ovJk5RP4zD49ErY0O2MXOTbgjFIRCIn4=",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          266
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "134d9b189b5df7ebcb7c58a57fb6eaf3687093e0a282cc5b0ae94d21975722cb"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 115,
+            "prompt_tokens": 1754,
+            "total_tokens": 1869,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 9,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 1751,
+              "cached_tokens": 0,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 1751,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 1751,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000276675,
+        "timestamp": 1797108339.661746
+      }
+    },
+    {
+      "content": "<returncode>127</returncode>\n<output>\nbash: line 1: rg: command not found\n</output>",
+      "extra": {
+        "raw_output": "bash: line 1: rg: command not found\n",
+        "returncode": 127,
+        "timestamp": 1797108339.738098,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_e68ed1318c30492dab76a494deafbf2e",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** `rg` isn\u2019t installed in this environment, so I\u2019ll use standard `find` and `grep` to locate the relevant implementation.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && find . -maxdepth 4 -type f -name '*.py' | head -80 && grep -R -n -E 'class MCPServer|on_subscriptions_listen|SubscriptionBus|listChanged' . --include='*.py' | head -160\"}",
+            "name": "bash"
+          },
+          "id": "call_coiamT1L2LKIxfeqE1cNpHsK",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_073524ebf41d8dd7006b1db2745f6087d2ad0e5d714dfb8d04",
+          "encrypted_content": "gAAAAABrHbJ1B3_rIH7ii551eQhPQlycyLSwNLhIYQu4_uE6rjeamBApHYCydU4X_L2h-FH5fSnJtQGFA3VCqCkDuLqksII_7jZXNkKVEZMoblgi5D4KblwlIEHaBFH1jUSjYh2KlRYJ8E-f5bT9lIlkYTnT0ta5qKegh2CEMkETgWLWQODeCGAvKCsEnfLoy9t2t21qtV3hZBClhToulP5oMGiiQgpx6N50aLH7nUbWIi1pISM4YDNhUyZIfyQ3ti-Cnt4Jfp5XAGUpjeGuChdrPaKojyXmsdkLAwBUrGxO0s_qe_CsrNQ87_gnsXJUUJH1AQFbaYP9UPv9vybtwqbwyRR_EHwOMxHGEojs04stLqYUPlXg5VGmPHcHDEc_cUOrj-rGrOJMtiBVbyh032O4aZULFY6kpK-EgR2GtPeb3wNxVId8di9Ji1C6W9DrhSriNqaqBelCmA0v-gKEDQ8Pxb_NdoGioUO1IeRtQxruvhQ3NLZxSLcX-su8Cp4ssLHieWNUe6X-dJxOYwaPfTeprOPW0n1oSgbXmgwaK5Jv-MZikavRqMG0z8PBhUN45ZQEbH441CgKu7EAtsJ6DCXG6dkcSsy74JwvMjixANbQS1hZvaaroFXEDHY5CfkOW8Bd1usNq6jnS60_OCGu23M-QbjZLdQR4t3QjB18rT5DM9FKv_v7wvG4pmD6O-m8wRlbQhc23Kz_LVlAcrkpeEC0HTPLvSEM8YzkTp-D88xHYFMrghCpSnQTHIS4XC821nMFieNDv2fFYfo3kDudyMURXTsRJWhI6K4JHe5AcR7YagRKFGQEqo2ZIg6RplXGg0jTU1KIxvF_vzCM0jmdXFIh3mxZCkrCZ8njj6101x2FsiHN0ia9Q95KUpqPwbYWs9ybgXNiZcHKpGtGKDaVrjLGUGuU84cvO9rG_nNQtJpYCMO8NwAfG4MfKeL27xkAvLgp1UNmF9joWl8fEOovey3bAVPLM6D5ox4_MwfVX1qq8eSHYK_acSId_2dAnfdjNMvqYC5c1vtASiAkEdEbgPulfhtw00dq3Ol9BjaVmc-PCb6MEMgK2QeakX0fYoz4BeW4bCNO_G1IMI0W-V0FW9-HZFFo0JwcypxIuL44BVTxeMtjjL_lZ6D2gg3PLT2zfTS_9tskyXyelRuVolj2G8Zjvd5TXNY4gF6XDuV5gnOr0oDYzDbEpKL_IhLjcd7odb2J6w0jJfUOmH5uAgfN6QR3znWoTBLZVQ303VpjnzrYm7rwD3TDErnW3EzHiV3ulI7vs_x7H2_AghmJAio02jo8fKe9Jopb9g5IC42sOCve8DbPI2OPLBlNsbKlPaGfNV4FsQXDBrb45qwMaLZ5FrsmAL-MmglPBSKdSTfimYcwnjkzL-SWY5tmldFl71rqTzIMqjHdp96NlkDdS7XfAcTRlrkR74FClMu4K9HJlPGKu90zImGouI8nV3pNYXLirCoCygplhn80cDFE6I9AgZK5RVL0tYRhO3urHYuBdON0MPYmO4Y6vabCX5srJ2f_ugqKCayWhm6ptVgUx1r3FhVCUtufro3axOZT9ko-XVjhVPCZznPRo1h2x7IGj82yEyaRaehg-o5b_vPG4GbExeiqfNJYl-8_YNOStXMiAwN2bZHgyS7FigFMAZG0IwwWI64oeYGdbyLGrmXaonyyjEYGEo-6gYz94-SQf6dbi_xpahwVMD8jiDYr9ElLpDXjFOJBKSusLjGfMir3vakE16ACHre55ApO8puj1_hJxGGTJEMZkaTMI6GCpKFga_PYOqRs-VKhwAQ_lzQ7axzFrFXAabahg5e38g8vHXgncwgvgFhOjV4uIAcqwz9qPbZEwZRFehM2bejVfPZSHk6u8W2ll17Id-ChoR5sX3OEBKq_7K-PAYJ-i_TTn2t6Mk-R7gRio0y0M4itrTY1mMltogxpQR99kly9pKjI36PbLeAZzSrygn0h2Dhw-Pb9k3NS8Ke17AxfX5uGlX3aerb0mkfq6o-VygtZAPMVZCU6wS7pJsMKBDTsZ22G-0h1EjOeEt0HmKbsxpfAHxynhT5fdWpP5S8HQIziUyx3eZqK_6hPG_4GYIGCG0aGO1hDCN1luaIZu0ehM0ci9cu9U_reUhrO5lQfEt1lAcIYBFPk6g_JEZPhrNW-bN-bw6tV49MGdZUyjoSTbRpF02FduwKwQysbKnoNSnRYM22ffNshr3PJ-SPsNKbLaoJ_xztH31WCeARBzimZQnRtd9FE0cNO4AcuhT-SRpqAUR1i0ZtJYPiZiHvvIHvKXcyziojBDt31CJsAZfSFQmjYl028HrNuK4qYYYCQCB0zK7Xi4-xmc-AaHPMulz56wYYHoP_DvYmvMw8eCQR1MJmSRbLSckU3H6nZDmGQK11NRFC65LZa_GTva4kmx8AQ5uD6xKxI4m0oepLpxSbDplQ7EykpnsYJ41aK-KAtyvee26OczvbqJo65Lio6lvnfFWhGaMsJ6Zrp5JsI9J0Dx4iaYSFcLkWFGI-uv_FebK-rVoyvrlwfUvAfOprgP2_DldIRx45VX5RqeZqzNGUt1qyd96Xsv7BMf8BsNuNm_atuNquBZflW6vH3AJweJIW33duDRut84BiQL7Jw6-mCae8xlmDBSGJD4IgyDLaZ45q2UXsnHEibNbP1DRrExFB6l91TvjWyKgrqdt8t5Kb4epuUUwd-OdP3KT5DqFNrJFsiURYtjGZSqafQS3FATm56V_kkzjub0Ff0tphlGn9A8Rgb3kFiyqKbW58yUPz0FFvG9l5QCLgKw3gYrercSetdqmu_pv7eHAvItFkRKtRvep0ifkM1FMGl_bwP0bZFNIv-HKrn9zq_27--8TZ680YmAzKR_A94tQP_FtTaJ39CyLQS",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                132
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "f4749d4b22826c9b071b94a52cd9ebab27d0f22a60be7de3b4bbec4c120ff377"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && find . -maxdepth 4 -type f -name '*.py' | head -80 && grep -R -n -E 'class MCPServer|on_subscriptions_listen|SubscriptionBus|listChanged' . --include='*.py' | head -160",
+            "tool_call_id": "call_coiamT1L2LKIxfeqE1cNpHsK"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db273cec087d28b4f0484669a5e31",
+          "created": 1797108339,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** `rg` isn\u2019t installed in this environment, so I\u2019ll use standard `find` and `grep` to locate the relevant implementation.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && find . -maxdepth 4 -type f -name '*.py' | head -80 && grep -R -n -E 'class MCPServer|on_subscriptions_listen|SubscriptionBus|listChanged' . --include='*.py' | head -160\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_coiamT1L2LKIxfeqE1cNpHsK",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_073524ebf41d8dd7006b1db2745f6087d2ad0e5d714dfb8d04",
+                    "encrypted_content": "gAAAAABrHbJ1B3_rIH7ii551eQhPQlycyLSwNLhIYQu4_uE6rjeamBApHYCydU4X_L2h-FH5fSnJtQGFA3VCqCkDuLqksII_7jZXNkKVEZMoblgi5D4KblwlIEHaBFH1jUSjYh2KlRYJ8E-f5bT9lIlkYTnT0ta5qKegh2CEMkETgWLWQODeCGAvKCsEnfLoy9t2t21qtV3hZBClhToulP5oMGiiQgpx6N50aLH7nUbWIi1pISM4YDNhUyZIfyQ3ti-Cnt4Jfp5XAGUpjeGuChdrPaKojyXmsdkLAwBUrGxO0s_qe_CsrNQ87_gnsXJUUJH1AQFbaYP9UPv9vybtwqbwyRR_EHwOMxHGEojs04stLqYUPlXg5VGmPHcHDEc_cUOrj-rGrOJMtiBVbyh032O4aZULFY6kpK-EgR2GtPeb3wNxVId8di9Ji1C6W9DrhSriNqaqBelCmA0v-gKEDQ8Pxb_NdoGioUO1IeRtQxruvhQ3NLZxSLcX-su8Cp4ssLHieWNUe6X-dJxOYwaPfTeprOPW0n1oSgbXmgwaK5Jv-MZikavRqMG0z8PBhUN45ZQEbH441CgKu7EAtsJ6DCXG6dkcSsy74JwvMjixANbQS1hZvaaroFXEDHY5CfkOW8Bd1usNq6jnS60_OCGu23M-QbjZLdQR4t3QjB18rT5DM9FKv_v7wvG4pmD6O-m8wRlbQhc23Kz_LVlAcrkpeEC0HTPLvSEM8YzkTp-D88xHYFMrghCpSnQTHIS4XC821nMFieNDv2fFYfo3kDudyMURXTsRJWhI6K4JHe5AcR7YagRKFGQEqo2ZIg6RplXGg0jTU1KIxvF_vzCM0jmdXFIh3mxZCkrCZ8njj6101x2FsiHN0ia9Q95KUpqPwbYWs9ybgXNiZcHKpGtGKDaVrjLGUGuU84cvO9rG_nNQtJpYCMO8NwAfG4MfKeL27xkAvLgp1UNmF9joWl8fEOovey3bAVPLM6D5ox4_MwfVX1qq8eSHYK_acSId_2dAnfdjNMvqYC5c1vtASiAkEdEbgPulfhtw00dq3Ol9BjaVmc-PCb6MEMgK2QeakX0fYoz4BeW4bCNO_G1IMI0W-V0FW9-HZFFo0JwcypxIuL44BVTxeMtjjL_lZ6D2gg3PLT2zfTS_9tskyXyelRuVolj2G8Zjvd5TXNY4gF6XDuV5gnOr0oDYzDbEpKL_IhLjcd7odb2J6w0jJfUOmH5uAgfN6QR3znWoTBLZVQ303VpjnzrYm7rwD3TDErnW3EzHiV3ulI7vs_x7H2_AghmJAio02jo8fKe9Jopb9g5IC42sOCve8DbPI2OPLBlNsbKlPaGfNV4FsQXDBrb45qwMaLZ5FrsmAL-MmglPBSKdSTfimYcwnjkzL-SWY5tmldFl71rqTzIMqjHdp96NlkDdS7XfAcTRlrkR74FClMu4K9HJlPGKu90zImGouI8nV3pNYXLirCoCygplhn80cDFE6I9AgZK5RVL0tYRhO3urHYuBdON0MPYmO4Y6vabCX5srJ2f_ugqKCayWhm6ptVgUx1r3FhVCUtufro3axOZT9ko-XVjhVPCZznPRo1h2x7IGj82yEyaRaehg-o5b_vPG4GbExeiqfNJYl-8_YNOStXMiAwN2bZHgyS7FigFMAZG0IwwWI64oeYGdbyLGrmXaonyyjEYGEo-6gYz94-SQf6dbi_xpahwVMD8jiDYr9ElLpDXjFOJBKSusLjGfMir3vakE16ACHre55ApO8puj1_hJxGGTJEMZkaTMI6GCpKFga_PYOqRs-VKhwAQ_lzQ7axzFrFXAabahg5e38g8vHXgncwgvgFhOjV4uIAcqwz9qPbZEwZRFehM2bejVfPZSHk6u8W2ll17Id-ChoR5sX3OEBKq_7K-PAYJ-i_TTn2t6Mk-R7gRio0y0M4itrTY1mMltogxpQR99kly9pKjI36PbLeAZzSrygn0h2Dhw-Pb9k3NS8Ke17AxfX5uGlX3aerb0mkfq6o-VygtZAPMVZCU6wS7pJsMKBDTsZ22G-0h1EjOeEt0HmKbsxpfAHxynhT5fdWpP5S8HQIziUyx3eZqK_6hPG_4GYIGCG0aGO1hDCN1luaIZu0ehM0ci9cu9U_reUhrO5lQfEt1lAcIYBFPk6g_JEZPhrNW-bN-bw6tV49MGdZUyjoSTbRpF02FduwKwQysbKnoNSnRYM22ffNshr3PJ-SPsNKbLaoJ_xztH31WCeARBzimZQnRtd9FE0cNO4AcuhT-SRpqAUR1i0ZtJYPiZiHvvIHvKXcyziojBDt31CJsAZfSFQmjYl028HrNuK4qYYYCQCB0zK7Xi4-xmc-AaHPMulz56wYYHoP_DvYmvMw8eCQR1MJmSRbLSckU3H6nZDmGQK11NRFC65LZa_GTva4kmx8AQ5uD6xKxI4m0oepLpxSbDplQ7EykpnsYJ41aK-KAtyvee26OczvbqJo65Lio6lvnfFWhGaMsJ6Zrp5JsI9J0Dx4iaYSFcLkWFGI-uv_FebK-rVoyvrlwfUvAfOprgP2_DldIRx45VX5RqeZqzNGUt1qyd96Xsv7BMf8BsNuNm_atuNquBZflW6vH3AJweJIW33duDRut84BiQL7Jw6-mCae8xlmDBSGJD4IgyDLaZ45q2UXsnHEibNbP1DRrExFB6l91TvjWyKgrqdt8t5Kb4epuUUwd-OdP3KT5DqFNrJFsiURYtjGZSqafQS3FATm56V_kkzjub0Ff0tphlGn9A8Rgb3kFiyqKbW58yUPz0FFvG9l5QCLgKw3gYrercSetdqmu_pv7eHAvItFkRKtRvep0ifkM1FMGl_bwP0bZFNIv-HKrn9zq_27--8TZ680YmAzKR_A94tQP_FtTaJ39CyLQS",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          132
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "f4749d4b22826c9b071b94a52cd9ebab27d0f22a60be7de3b4bbec4c120ff377"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 127,
+            "prompt_tokens": 1907,
+            "total_tokens": 2034,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 8,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 153,
+              "cached_tokens": 1751,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 153,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 153,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000100435,
+        "timestamp": 1797108341.725388
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<warning>\nThe output of your last command was too long.\nPlease try a different command that produces less output.\nIf you're looking at a file you can try use head, tail or sed to view a smaller number of lines selectively.\nIf you're using grep or find and it produced too much output, you can use a more selective search pattern.\nIf you really need to see something from the full command's output, you can redirect output to a file and then search in that file.\n</warning><output_head>\n./docs_src/run/tutorial001.py\n./docs_src/run/tutorial003.py\n./docs_src/run/tutorial002.py\n./docs_src/run/__init__.py\n./docs_src/whats_new/tutorial001.py\n./docs_src/whats_new/__init__.py\n./docs_src/dependencies/tutorial004.py\n./docs_src/dependencies/tutorial001.py\n./docs_src/dependencies/tutorial003.py\n./docs_src/dependencies/tutorial002.py\n./docs_src/dependencies/__init__.py\n./docs_src/progress/tutorial001.py\n./docs_src/progress/tutorial002.py\n./docs_src/progress/__init__.py\n./docs_src/elicitation/tutorial004.py\n./docs_src/elicitation/tutorial001.py\n./docs_src/elicitation/tutorial003.py\n./docs_src/elicitation/tutorial002.py\n./docs_src/elicitation/__init__.py\n./docs_src/first_steps/tutorial001_client.py\n./docs_src/first_steps/tutorial001.py\n./docs_src/first_steps/__init__.py\n./docs_src/extensions/tutorial004_client.py\n./docs_src/extensions/tutorial004.py\n./docs_src/extensions/tutorial001.py\n./docs_src/extensions/tutorial003_client.py\n./docs_src/extensions/tutorial003.py\n./docs_src/extensions/tutorial007.py\n./docs_src/extensions/tutorial007_client.py\n./docs_src/extensions/tutorial002.py\n./docs_src/extensions/tutorial006_client.py\n./docs_src/extensions/tutorial006.py\n./docs_src/extensions/tutorial005.py\n./docs_src/extensions/__init__.py\n./docs_src/structured_output/tutorial004.py\n./docs_src/structured_output/tutorial001.py\n./docs_src/structured_output/tutorial003.py\n./docs_src/structured_output/tutorial009.py\n./docs_src/structured_output/tutorial007.py\n./docs_src/structured_output/tutorial002.py\n./docs_src/structured_output/tutorial008.py\n./docs_src/structured_output/tutorial006.py\n./docs_src/structured_output/tutorial005.py\n./docs_src/structured_output/__init__.py\n./docs_src/resources/tutorial001.py\n./docs_src/resources/tutorial003.py\n./docs_src/resources/tutorial002.py\n./docs_src/resources/__init__.py\n./docs_src/pagination/tutorial001.py\n./docs_src/pagination/tutorial002.py\n./docs_src/pagination/__init__.py\n./docs_src/apps/tutorial001_client.py\n./docs_src/apps/tutorial001.py\n./docs_src/apps/tutorial003.py\n./docs_src/apps/tutorial002.py\n./docs_src/apps/__init__.py\n./docs_src/asgi/tutorial004.py\n./docs_src/asgi/tutorial001.py\n./docs_src/asgi/tutorial003.py\n./docs_src/asgi/tutorial002.py\n./docs_src/asgi/tutorial006.py\n./docs_src/asgi/tutorial005.py\n./docs_src/asgi/__init__.py\n./docs_src/authorization/tutorial001.py\n./docs_src/authorization/tutorial002.py\n./docs_src/authorization/__init__.py\n./docs_src/troubleshooting/tutorial004.py\n./docs_src/troubleshooting/tutorial001.py\n./docs_src/troubleshooting/tutorial003.py\n./docs_src/troubleshooting/tutorial007.py\n./docs_src/troubleshooting/tutorial002.py\n./docs_src/troubleshooting/tutorial008.py\n./docs_src/troubleshooting/tutorial006.py\n./docs_src/troubleshooting/tutorial005.py\n./docs_src/troubleshooting/__init__.py\n./docs_src/sampling_and_roots/tutorial001.py\n./docs_src/sampling_and_roots/tutorial002.py\n./docs_src/sampling_and_roots/__init__.py\n./docs_src/legacy_clients/tutorial001_client.py\n./docs_src/legacy_clients/tutorial001.py\n./docs_src/subscriptions/tutorial002.py:6:from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ResourceUpdated\n./docs_src/subscriptions/tutorial002.py:8:bus = InMemorySubscriptionBus()\n./docs_src/subscriptions/tutorial002.py:47:    on_subscriptions_listen=listen_handler,\n./docs_src/deploy/tutorial004.py:2:from mcp.server.subscriptions import SubscriptionBus\n./docs_src/deploy/tutorial004.py:7:def make_server(bus: SubscriptionBus) -> MCPServer:\n./tests/interaction/_requirements.py:2058:            \"A client that declared roots.listChanged sends notifications/roots/list_changed when its set \"\n./tests/interaction/_requirements.py:2138:            \"with listChanged true.\"\n./tests/interaction/lowlevel/test_subscriptions.py:12:from mcp.server.subscriptions import SUBSCRIPTION_ID_META_KEY, InMemorySubscriptionBus, ListenHandler\n./tests/interaction/lowlevel/test_subscriptions.py:22:    bus = InMemorySubscriptionBus()\n./tests/interaction/lowlevel/test_subscriptions.py:24:    server = Server(\"subs\", on_subscriptions_listen=handler)\n./tests/interaction/lowlevel/test_subscriptions.py:56:    server = Server(\"subs\", on_subscriptions_listen=dropping_listen)\n./tests/interaction/lowlevel/test_subscriptions.py:73:    bus = InMemorySubscriptionBus()\n./tests/interaction/lowlevel/test_subscriptions.py:84:    server = Server(\"subs\", on_subscriptions_listen=recording_listen)\n./tests/interaction/lowlevel/test_subscriptions.py:104:    bus = InMemorySubscriptionBus()\n./tests/interaction/lowlevel/test_subscriptions.py:120:    server = Server(\"subs\", on_subscriptions_listen=gated_listen)\n./tests/interaction/lowlevel/test_list_changed.py:11:precondition holds, but the ``listChanged`` sub-capability stays ``False``: ``NotificationOptions``\n./tests/docs_src/test_subscriptions.py:287:        on_subscriptions_listen=handler,\n./tests/docs_src/test_deploy.py:23:from mcp.server.subscriptions import InMemorySubscriptionBus\n./tests/docs_src/test_deploy.py\n</output_head>\n<elided_chars>\n4932 characters elided\n</elided_chars>\n<output_tail>\nus = InMemorySubscriptionBus()\n./tests/server/lowlevel/test_server_discover.py:227:    `subscriptions/listen` streams, so the `listChanged`/`subscribe` bits mean\n./tests/server/lowlevel/test_server_discover.py:260:    handshake-era derivation - `NotificationOptions` drives `listChanged` and the\n./tests/server/mcpserver/test_server.py:70:    InMemorySubscriptionBus,\n./tests/server/mcpserver/test_server.py:3132:    bus = InMemorySubscriptionBus()\n./tests/server/mcpserver/test_server.py:3156:    bus = InMemorySubscriptionBus()\n./tests/server/test_runner.py:77:from mcp.server.subscriptions import SUBSCRIPTION_ID_META_KEY, InMemorySubscriptionBus, ListenHandler\n./tests/server/test_runner.py:1200:    assert result[\"capabilities\"][\"tools\"][\"listChanged\"] is True\n./tests/server/test_runner.py:1633:    listen = ListenHandler(InMemorySubscriptionBus())\n./tests/server/test_runner.py:1634:    listener = Server(name=\"listener-server\", version=\"0.0.1\", on_subscriptions_listen=listen)\n./examples/stories/subscriptions/server_lowlevel.py:9:    InMemorySubscriptionBus,\n./examples/stories/subscriptions/server_lowlevel.py:32:    bus = InMemorySubscriptionBus()\n./examples/stories/subscriptions/server_lowlevel.py:66:        on_subscriptions_listen=ListenHandler(bus),\n./src/mcp/server/subscriptions.py:7:- `SubscriptionBus`: the pluggable fan-out seam. The bus carries typed `ServerEvent`\n./src/mcp/server/subscriptions.py:11:  default is `InMemorySubscriptionBus`.\n./src/mcp/server/subscriptions.py:14:  instance as `on_subscriptions_listen=`.\n./src/mcp/server/subscriptions.py:59:    \"InMemorySubscriptionBus\",\n./src/mcp/server/subscriptions.py:65:    \"SubscriptionBus\",\n./src/mcp/server/subscriptions.py:72:class SubscriptionBus(Protocol):\n./src/mcp/server/subscriptions.py:94:class InMemorySubscriptionBus:\n./src/mcp/server/subscriptions.py:95:    \"\"\"In-process `SubscriptionBus`: synchronous fan-out to listeners in subscription order.\"\"\"\n./src/mcp/server/subscriptions.py:131:    The callable comes from a custom `SubscriptionBus`; a raising one is\n./src/mcp/server/subscriptions.py:160:    Register on a lowlevel `Server` via `on_subscriptions_listen=` (or\n./src/mcp/server/subscriptions.py:178:    def __init__(self, bus: SubscriptionBus, *, max_subscriptions: int = 1024, max_buffered_events: int = 1024) -> None:\n./src/mcp/server/connection.py:168:    notification. Publish them on the server's `SubscriptionBus` instead.\n./src/mcp/server/lowlevel/server.py:182:        on_subscriptions_listen: Callable[\n./src/mcp/server/lowlevel/server.py:265:        on_subscriptions_listen: Callable[\n./src/mcp/server/lowlevel/server.py:357:        on_subscriptions_listen: Callable[\n./src/mcp/server/lowlevel/server.py:457:            (\"subscriptions/listen\", types.SubscriptionsListenRequestParams, on_subscriptions_listen),\n./src/mcp/server/lowlevel/server.py:572:        `subscriptions/listen` streams, so the `listChanged` flags and\n./src/mcp/server/mcpserver/server.py:101:from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, SubscriptionBus\n./src/mcp/server/mcpserver/server.py:157:class MCPServer(Generic[LifespanResultT]):\n./src/mcp/server/mcpserver/server.py:184:        subscriptions: SubscriptionBus | None = None,\n./src/mcp/server/mcpserver/server.py:206:        # in-process; pass an `SubscriptionBus` implementation over an external pub/sub\n./src/mcp/server/mcpserver/server.py:208:        self._subscriptions: SubscriptionBus = subscriptions if subscriptions is not None else InMemorySubscriptionBus()\n./src/mcp/server/mcpserver/server.py:225:            on_subscriptions_listen=ListenHandler(self._subscriptions),\n./src/mcp/server/mcpserver/context.py:19:from mcp.server.subscriptions import SubscriptionBus\n./src/mcp/server/mcpserver/context.py:68:    _subscriptions: SubscriptionBus | None\n./src/mcp/server/mcpserver/context.py:77:        subscriptions: SubscriptionBus | None = None,\n./src/mcp/server/mcpserver/context.py:131:    def _bus(self) -> SubscriptionBus:\n./src/mcp/server/mcpserver/exceptions.py:4:class MCPServerError(Exception):\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:100:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:1011:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:1025:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:1093:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2026_07_28/__init__.py:799:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2026_07_28/__init__.py:813:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2026_07_28/__init__.py:831:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n\n</output_tail>",
+      "extra": {
+        "raw_output": "./docs_src/run/tutorial001.py\n./docs_src/run/tutorial003.py\n./docs_src/run/tutorial002.py\n./docs_src/run/__init__.py\n./docs_src/whats_new/tutorial001.py\n./docs_src/whats_new/__init__.py\n./docs_src/dependencies/tutorial004.py\n./docs_src/dependencies/tutorial001.py\n./docs_src/dependencies/tutorial003.py\n./docs_src/dependencies/tutorial002.py\n./docs_src/dependencies/__init__.py\n./docs_src/progress/tutorial001.py\n./docs_src/progress/tutorial002.py\n./docs_src/progress/__init__.py\n./docs_src/elicitation/tutorial004.py\n./docs_src/elicitation/tutorial001.py\n./docs_src/elicitation/tutorial003.py\n./docs_src/elicitation/tutorial002.py\n./docs_src/elicitation/__init__.py\n./docs_src/first_steps/tutorial001_client.py\n./docs_src/first_steps/tutorial001.py\n./docs_src/first_steps/__init__.py\n./docs_src/extensions/tutorial004_client.py\n./docs_src/extensions/tutorial004.py\n./docs_src/extensions/tutorial001.py\n./docs_src/extensions/tutorial003_client.py\n./docs_src/extensions/tutorial003.py\n./docs_src/extensions/tutorial007.py\n./docs_src/extensions/tutorial007_client.py\n./docs_src/extensions/tutorial002.py\n./docs_src/extensions/tutorial006_client.py\n./docs_src/extensions/tutorial006.py\n./docs_src/extensions/tutorial005.py\n./docs_src/extensions/__init__.py\n./docs_src/structured_output/tutorial004.py\n./docs_src/structured_output/tutorial001.py\n./docs_src/structured_output/tutorial003.py\n./docs_src/structured_output/tutorial009.py\n./docs_src/structured_output/tutorial007.py\n./docs_src/structured_output/tutorial002.py\n./docs_src/structured_output/tutorial008.py\n./docs_src/structured_output/tutorial006.py\n./docs_src/structured_output/tutorial005.py\n./docs_src/structured_output/__init__.py\n./docs_src/resources/tutorial001.py\n./docs_src/resources/tutorial003.py\n./docs_src/resources/tutorial002.py\n./docs_src/resources/__init__.py\n./docs_src/pagination/tutorial001.py\n./docs_src/pagination/tutorial002.py\n./docs_src/pagination/__init__.py\n./docs_src/apps/tutorial001_client.py\n./docs_src/apps/tutorial001.py\n./docs_src/apps/tutorial003.py\n./docs_src/apps/tutorial002.py\n./docs_src/apps/__init__.py\n./docs_src/asgi/tutorial004.py\n./docs_src/asgi/tutorial001.py\n./docs_src/asgi/tutorial003.py\n./docs_src/asgi/tutorial002.py\n./docs_src/asgi/tutorial006.py\n./docs_src/asgi/tutorial005.py\n./docs_src/asgi/__init__.py\n./docs_src/authorization/tutorial001.py\n./docs_src/authorization/tutorial002.py\n./docs_src/authorization/__init__.py\n./docs_src/troubleshooting/tutorial004.py\n./docs_src/troubleshooting/tutorial001.py\n./docs_src/troubleshooting/tutorial003.py\n./docs_src/troubleshooting/tutorial007.py\n./docs_src/troubleshooting/tutorial002.py\n./docs_src/troubleshooting/tutorial008.py\n./docs_src/troubleshooting/tutorial006.py\n./docs_src/troubleshooting/tutorial005.py\n./docs_src/troubleshooting/__init__.py\n./docs_src/sampling_and_roots/tutorial001.py\n./docs_src/sampling_and_roots/tutorial002.py\n./docs_src/sampling_and_roots/__init__.py\n./docs_src/legacy_clients/tutorial001_client.py\n./docs_src/legacy_clients/tutorial001.py\n./docs_src/subscriptions/tutorial002.py:6:from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ResourceUpdated\n./docs_src/subscriptions/tutorial002.py:8:bus = InMemorySubscriptionBus()\n./docs_src/subscriptions/tutorial002.py:47:    on_subscriptions_listen=listen_handler,\n./docs_src/deploy/tutorial004.py:2:from mcp.server.subscriptions import SubscriptionBus\n./docs_src/deploy/tutorial004.py:7:def make_server(bus: SubscriptionBus) -> MCPServer:\n./tests/interaction/_requirements.py:2058:            \"A client that declared roots.listChanged sends notifications/roots/list_changed when its set \"\n./tests/interaction/_requirements.py:2138:            \"with listChanged true.\"\n./tests/interaction/lowlevel/test_subscriptions.py:12:from mcp.server.subscriptions import SUBSCRIPTION_ID_META_KEY, InMemorySubscriptionBus, ListenHandler\n./tests/interaction/lowlevel/test_subscriptions.py:22:    bus = InMemorySubscriptionBus()\n./tests/interaction/lowlevel/test_subscriptions.py:24:    server = Server(\"subs\", on_subscriptions_listen=handler)\n./tests/interaction/lowlevel/test_subscriptions.py:56:    server = Server(\"subs\", on_subscriptions_listen=dropping_listen)\n./tests/interaction/lowlevel/test_subscriptions.py:73:    bus = InMemorySubscriptionBus()\n./tests/interaction/lowlevel/test_subscriptions.py:84:    server = Server(\"subs\", on_subscriptions_listen=recording_listen)\n./tests/interaction/lowlevel/test_subscriptions.py:104:    bus = InMemorySubscriptionBus()\n./tests/interaction/lowlevel/test_subscriptions.py:120:    server = Server(\"subs\", on_subscriptions_listen=gated_listen)\n./tests/interaction/lowlevel/test_list_changed.py:11:precondition holds, but the ``listChanged`` sub-capability stays ``False``: ``NotificationOptions``\n./tests/docs_src/test_subscriptions.py:287:        on_subscriptions_listen=handler,\n./tests/docs_src/test_deploy.py:23:from mcp.server.subscriptions import InMemorySubscriptionBus\n./tests/docs_src/test_deploy.py:194:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:32:    InMemorySubscriptionBus,\n./tests/client/test_subscriptions.py:41:def _bus_server(bus: InMemorySubscriptionBus, *, max_subscriptions: int | None = None) -> Server[Any]:\n./tests/client/test_subscriptions.py:46:    return Server(\"subs\", on_subscriptions_listen=handler)\n./tests/client/test_subscriptions.py:64:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:79:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:100:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:116:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:118:    server = Server(\"subs\", on_subscriptions_listen=handler)\n./tests/client/test_subscriptions.py:140:    server = Server(\"subs\", on_subscriptions_listen=dropping_listen)\n./tests/client/test_subscriptions.py:153:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:182:    server = Server(\"subs\", on_subscriptions_listen=degenerate_listen)\n./tests/client/test_subscriptions.py:208:    server = Server(\"subs\", on_subscriptions_listen=cancelling_listen)\n./tests/client/test_subscriptions.py:219:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:231:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:249:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:275:    server = Server(\"subs\", on_subscriptions_listen=silent_listen)\n./tests/client/test_subscriptions.py:284:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:307:    server = Server(\"subs\", on_subscriptions_listen=double_acking_listen)\n./tests/client/test_subscriptions.py:339:    server = Server(\"subs\", on_subscriptions_listen=logging_listen)\n./tests/client/test_subscriptions.py:352:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:385:    server = Server(\"subs\", on_subscriptions_listen=cancel_first_listen)\n./tests/client/test_subscriptions.py:394:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:420:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:455:    server = Server(\"subs\", on_subscriptions_listen=stray_acking_listen)\n./tests/client/test_subscriptions.py:468:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:514:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:564:    server = Server(\"subs\", on_subscriptions_listen=overreaching_listen)\n./tests/client/test_subscriptions.py:576:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:593:    bus = InMemorySubscriptionBus()\n./tests/client/test_subscriptions.py:609:    client = Client(_bus_server(InMemorySubscriptionBus()))\n./tests/client/test_subscriptions.py:636:    bus = InMemorySubscriptionBus()\n./tests/client/test_streamable_http.py:50:from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ServerEvent\n./tests/client/test_streamable_http.py:758:class _SignalingBus(InMemorySubscriptionBus):\n./tests/client/test_streamable_http.py:784:    server = Server(\"test\", on_subscriptions_listen=ListenHandler(bus))\n./tests/server/test_streamable_http_modern.py:52:from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, ServerEvent\n./tests/server/test_streamable_http_modern.py:1151:class _OpenSignalBus(InMemorySubscriptionBus):\n./tests/server/test_streamable_http_modern.py:1185:    server = Server(\"test\", on_subscriptions_listen=ListenHandler(InMemorySubscriptionBus()))\n./tests/server/test_streamable_http_modern.py:1197:    server = Server(\"test\", version=\"1.2.3\", on_subscriptions_listen=handler)\n./tests/server/test_subscriptions.py:26:    InMemorySubscriptionBus,\n./tests/server/test_subscriptions.py:71:class _SpyBus(InMemorySubscriptionBus):\n./tests/server/test_subscriptions.py:91:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:112:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:171:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:207:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:233:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:258:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:288:    handler = ListenHandler(InMemorySubscriptionBus())\n./tests/server/test_subscriptions.py:297:    ListenHandler(InMemorySubscriptionBus()).close()\n./tests/server/test_subscriptions.py:304:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:323:    class _RaisingUnsubscribeBus(InMemorySubscriptionBus):\n./tests/server/test_subscriptions.py:368:    handler = ListenHandler(InMemorySubscriptionBus(), max_subscriptions=1)\n./tests/server/test_subscriptions.py:413:    bus = InMemorySubscriptionBus()\n./tests/server/test_subscriptions.py:456:    bus = InMemorySubscriptionBus()\n./tests/server/lowlevel/test_server_discover.py:227:    `subscriptions/listen` streams, so the `listChanged`/`subscribe` bits mean\n./tests/server/lowlevel/test_server_discover.py:260:    handshake-era derivation - `NotificationOptions` drives `listChanged` and the\n./tests/server/mcpserver/test_server.py:70:    InMemorySubscriptionBus,\n./tests/server/mcpserver/test_server.py:3132:    bus = InMemorySubscriptionBus()\n./tests/server/mcpserver/test_server.py:3156:    bus = InMemorySubscriptionBus()\n./tests/server/test_runner.py:77:from mcp.server.subscriptions import SUBSCRIPTION_ID_META_KEY, InMemorySubscriptionBus, ListenHandler\n./tests/server/test_runner.py:1200:    assert result[\"capabilities\"][\"tools\"][\"listChanged\"] is True\n./tests/server/test_runner.py:1633:    listen = ListenHandler(InMemorySubscriptionBus())\n./tests/server/test_runner.py:1634:    listener = Server(name=\"listener-server\", version=\"0.0.1\", on_subscriptions_listen=listen)\n./examples/stories/subscriptions/server_lowlevel.py:9:    InMemorySubscriptionBus,\n./examples/stories/subscriptions/server_lowlevel.py:32:    bus = InMemorySubscriptionBus()\n./examples/stories/subscriptions/server_lowlevel.py:66:        on_subscriptions_listen=ListenHandler(bus),\n./src/mcp/server/subscriptions.py:7:- `SubscriptionBus`: the pluggable fan-out seam. The bus carries typed `ServerEvent`\n./src/mcp/server/subscriptions.py:11:  default is `InMemorySubscriptionBus`.\n./src/mcp/server/subscriptions.py:14:  instance as `on_subscriptions_listen=`.\n./src/mcp/server/subscriptions.py:59:    \"InMemorySubscriptionBus\",\n./src/mcp/server/subscriptions.py:65:    \"SubscriptionBus\",\n./src/mcp/server/subscriptions.py:72:class SubscriptionBus(Protocol):\n./src/mcp/server/subscriptions.py:94:class InMemorySubscriptionBus:\n./src/mcp/server/subscriptions.py:95:    \"\"\"In-process `SubscriptionBus`: synchronous fan-out to listeners in subscription order.\"\"\"\n./src/mcp/server/subscriptions.py:131:    The callable comes from a custom `SubscriptionBus`; a raising one is\n./src/mcp/server/subscriptions.py:160:    Register on a lowlevel `Server` via `on_subscriptions_listen=` (or\n./src/mcp/server/subscriptions.py:178:    def __init__(self, bus: SubscriptionBus, *, max_subscriptions: int = 1024, max_buffered_events: int = 1024) -> None:\n./src/mcp/server/connection.py:168:    notification. Publish them on the server's `SubscriptionBus` instead.\n./src/mcp/server/lowlevel/server.py:182:        on_subscriptions_listen: Callable[\n./src/mcp/server/lowlevel/server.py:265:        on_subscriptions_listen: Callable[\n./src/mcp/server/lowlevel/server.py:357:        on_subscriptions_listen: Callable[\n./src/mcp/server/lowlevel/server.py:457:            (\"subscriptions/listen\", types.SubscriptionsListenRequestParams, on_subscriptions_listen),\n./src/mcp/server/lowlevel/server.py:572:        `subscriptions/listen` streams, so the `listChanged` flags and\n./src/mcp/server/mcpserver/server.py:101:from mcp.server.subscriptions import InMemorySubscriptionBus, ListenHandler, SubscriptionBus\n./src/mcp/server/mcpserver/server.py:157:class MCPServer(Generic[LifespanResultT]):\n./src/mcp/server/mcpserver/server.py:184:        subscriptions: SubscriptionBus | None = None,\n./src/mcp/server/mcpserver/server.py:206:        # in-process; pass an `SubscriptionBus` implementation over an external pub/sub\n./src/mcp/server/mcpserver/server.py:208:        self._subscriptions: SubscriptionBus = subscriptions if subscriptions is not None else InMemorySubscriptionBus()\n./src/mcp/server/mcpserver/server.py:225:            on_subscriptions_listen=ListenHandler(self._subscriptions),\n./src/mcp/server/mcpserver/context.py:19:from mcp.server.subscriptions import SubscriptionBus\n./src/mcp/server/mcpserver/context.py:68:    _subscriptions: SubscriptionBus | None\n./src/mcp/server/mcpserver/context.py:77:        subscriptions: SubscriptionBus | None = None,\n./src/mcp/server/mcpserver/context.py:131:    def _bus(self) -> SubscriptionBus:\n./src/mcp/server/mcpserver/exceptions.py:4:class MCPServerError(Exception):\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:100:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:1011:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:1025:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2025_11_25/__init__.py:1093:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2026_07_28/__init__.py:799:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2026_07_28/__init__.py:813:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n./src/mcp-types/mcp_types/_v2026_07_28/__init__.py:831:    list_changed: Annotated[bool | None, Field(alias=\"listChanged\")] = None\n",
+        "returncode": 0,
+        "timestamp": 1797108341.9130418,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_coiamT1L2LKIxfeqE1cNpHsK",
+      "role": "tool"
+    },
+    {
+      "content": null,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && sed -n '150,245p' src/mcp/server/mcpserver/server.py && sed -n '550,640p' src/mcp/server/lowlevel/server.py\"}",
+            "name": "bash"
+          },
+          "id": "call_5viGERC0ApO5x4GqghacEvvJ",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "3a3bd1d042357d2a1c8ef89964df6daf19ce23915d5a3d907db895784aab95ed"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && sed -n '150,245p' src/mcp/server/mcpserver/server.py && sed -n '550,640p' src/mcp/server/lowlevel/server.py",
+            "tool_call_id": "call_5viGERC0ApO5x4GqghacEvvJ"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db275fb3487d2970cb925d181d977",
+          "created": 1797108341,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": null,
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && sed -n '150,245p' src/mcp/server/mcpserver/server.py && sed -n '550,640p' src/mcp/server/lowlevel/server.py\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_5viGERC0ApO5x4GqghacEvvJ",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "3a3bd1d042357d2a1c8ef89964df6daf19ce23915d5a3d907db895784aab95ed"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 59,
+            "prompt_tokens": 4738,
+            "total_tokens": 4797,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 2831,
+              "cached_tokens": 1904,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 2831,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 2831,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.000402715,
+        "timestamp": 1797108343.45315
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n    async def wrap(_: Server[LifespanResultT]) -> AsyncIterator[LifespanResultT]:\n        async with lifespan(app) as context:\n            yield context\n\n    return wrap\n\n\nclass MCPServer(Generic[LifespanResultT]):\n    def __init__(\n        self,\n        name: str | None = None,\n        title: str | None = None,\n        description: str | None = None,\n        instructions: str | None = None,\n        website_url: str | None = None,\n        icons: list[Icon] | None = None,\n        version: str = \"\",\n        auth_server_provider: OAuthAuthorizationServerProvider[Any, Any, Any] | None = None,\n        token_verifier: TokenVerifier | None = None,\n        *,\n        tools: list[Tool] | None = None,\n        resources: list[Resource] | None = None,\n        extensions: Sequence[Extension] | None = None,\n        debug: bool = False,\n        log_level: Literal[\"DEBUG\", \"INFO\", \"WARNING\", \"ERROR\", \"CRITICAL\"] = \"INFO\",\n        warn_on_duplicate_resources: bool = True,\n        warn_on_duplicate_tools: bool = True,\n        warn_on_duplicate_prompts: bool = True,\n        dependencies: list[str] | None = None,\n        lifespan: Callable[[MCPServer[LifespanResultT]], AbstractAsyncContextManager[LifespanResultT]] | None = None,\n        auth: AuthSettings | None = None,\n        resource_security: ResourceSecurity = DEFAULT_RESOURCE_SECURITY,\n        request_state_security: RequestStateSecurity | None = None,\n        cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n        subscriptions: SubscriptionBus | None = None,\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,\n    ):\n        self._resource_security = resource_security\n        self.settings = Settings(\n            debug=debug,\n            log_level=log_level,\n            warn_on_duplicate_resources=warn_on_duplicate_resources,\n            warn_on_duplicate_tools=warn_on_duplicate_tools,\n            warn_on_duplicate_prompts=warn_on_duplicate_prompts,\n            dependencies=dependencies or [],\n            lifespan=lifespan,\n            auth=auth,\n        )\n        self.dependencies = self.settings.dependencies\n\n        self._tool_manager = ToolManager(tools=tools, warn_on_duplicate_tools=self.settings.warn_on_duplicate_tools)\n        self._resource_manager = ResourceManager(\n            resources=resources, warn_on_duplicate_resources=self.settings.warn_on_duplicate_resources\n        )\n        self._prompt_manager = PromptManager(warn_on_duplicate_prompts=self.settings.warn_on_duplicate_prompts)\n        # The subscriptions/listen fan-out seam (2026-07-28). The default bus is\n        # in-process; pass an `SubscriptionBus` implementation over an external pub/sub\n        # backend to fan events out across replicas.\n        self._subscriptions: SubscriptionBus = subscriptions if subscriptions is not None else InMemorySubscriptionBus()\n        self._lowlevel_server = Server(\n            name=name or \"mcp-server\",\n            title=title,\n            description=description,\n            instructions=instructions,\n            website_url=website_url,\n            icons=icons,\n            version=version,\n            cache_hints=cache_hints,\n            on_list_tools=self._handle_list_tools,\n            on_call_tool=self._handle_call_tool,\n            on_list_resources=self._handle_list_resources,\n            on_read_resource=self._handle_read_resource,\n            on_list_resource_templates=self._handle_list_resource_templates,\n            on_list_prompts=self._handle_list_prompts,\n            on_get_prompt=self._handle_get_prompt,\n            on_subscriptions_listen=ListenHandler(self._subscriptions),\n            # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n            # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n            lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n        )\n        # Ordering: inside OpenTelemetry (spans record the sealed wire form).\n        # Extension interceptors run at the handler layer, inside this\n        # boundary, so they see plaintext.\n        if request_state_security is None:\n            security = RequestStateSecurity.ephemeral()\n        else:\n            # A supplied policy usually means shared keys, where the audience claim is\n            # what separates services; an unnamed server would stamp the placeholder.\n            if not name and request_state_security.audience is None:\n                raise ValueError(_MISSING_AUDIENCE)\n            security = request_state_security\n        self._lowlevel_server.middleware.append(RequestStateBoundary(security, default_audience=self.name))\n        # User middleware runs inside the SDK's built-ins (OpenTelemetry, then the\n        # request-state boundary), outermost-first in the order given.\n        self._lowlevel_server.middleware.extend(middleware or ())\n        # Validate auth configuration\n            ),\n            instructions=self.instructions,\n            website_url=self.website_url,\n            icons=self.icons,\n        )\n\n    def get_capabilities(\n        self,\n        notification_options: NotificationOptions | None = None,\n        experimental_capabilities: dict[str, dict[str, Any]] | None = None,\n        extensions: dict[str, dict[str, Any]] | None = None,\n        *,\n        protocol_version: str | None = None,\n    ) -> types.ServerCapabilities:\n        \"\"\"Convert existing handlers to a ServerCapabilities object.\n\n        `extensions` is the SEP-2133 extension map (identifier -> settings)\n        advertised under `ServerCapabilities.extensions`; it defaults to\n        `self.extensions`.\n\n        `protocol_version` makes the subscription-delivered bits era-honest:\n        at 2026-07-28+ versions, change notifications are delivered only on\n        `subscriptions/listen` streams, so the `listChanged` flags and\n        `resources.subscribe` derive from whether that method is served -\n        `notification_options` and the legacy `resources/subscribe` handler\n        (which the modern wire cannot dispatch) are ignored. When omitted, the\n        handshake-era derivation applies unchanged.\n        \"\"\"\n        notification_options = notification_options or NotificationOptions()\n        prompts_capability = None\n        resources_capability = None\n        tools_capability = None\n        logging_capability = None\n        completions_capability = None\n\n        if protocol_version in MODERN_PROTOCOL_VERSIONS:\n            listen_served = \"subscriptions/listen\" in self._request_handlers\n            prompts_changed = tools_changed = resources_changed = subscribe = listen_served\n        else:\n            prompts_changed = notification_options.prompts_changed\n            tools_changed = notification_options.tools_changed\n            resources_changed = notification_options.resources_changed\n            subscribe = \"resources/subscribe\" in self._request_handlers\n\n        # Set prompt capabilities if handler exists\n        if \"prompts/list\" in self._request_handlers:\n            prompts_capability = types.PromptsCapability(list_changed=prompts_changed)\n\n        # Set resource capabilities if handler exists\n        if \"resources/list\" in self._request_handlers:\n            resources_capability = types.ResourcesCapability(\n                subscribe=subscribe,\n                list_changed=resources_changed,\n            )\n\n        # Set tool capabilities if handler exists\n        if \"tools/list\" in self._request_handlers:\n            tools_capability = types.ToolsCapability(list_changed=tools_changed)\n\n        # Set logging capabilities if handler exists\n        if \"logging/setLevel\" in self._request_handlers:\n            logging_capability = types.LoggingCapability()\n\n        # Set completions capabilities if handler exists\n        if \"completion/complete\" in self._request_handlers:\n            completions_capability = types.CompletionsCapability()\n\n        capabilities = types.ServerCapabilities(\n            prompts=prompts_capability,\n            resources=resources_capability,\n            tools=tools_capability,\n            logging=logging_capability,\n            experimental=experimental_capabilities,\n            extensions=extensions if extensions is not None else (self.extensions or None),\n            completions=completions_capability,\n        )\n        return capabilities\n\n    @property\n    def server_info(self) -> types.Implementation:\n        \"\"\"The `serverInfo` block describing this implementation.\n\n        Derived from the constructor's identity fields. An unversioned server\n        reports an empty `version`; the SDK never substitutes its own.\n        \"\"\"\n        return types.Implementation(\n            name=self.name,\n            version=self.version,\n            title=self.title,\n            description=self.description,\n            website_url=self.website_url,\n</output>",
+      "extra": {
+        "raw_output": "    async def wrap(_: Server[LifespanResultT]) -> AsyncIterator[LifespanResultT]:\n        async with lifespan(app) as context:\n            yield context\n\n    return wrap\n\n\nclass MCPServer(Generic[LifespanResultT]):\n    def __init__(\n        self,\n        name: str | None = None,\n        title: str | None = None,\n        description: str | None = None,\n        instructions: str | None = None,\n        website_url: str | None = None,\n        icons: list[Icon] | None = None,\n        version: str = \"\",\n        auth_server_provider: OAuthAuthorizationServerProvider[Any, Any, Any] | None = None,\n        token_verifier: TokenVerifier | None = None,\n        *,\n        tools: list[Tool] | None = None,\n        resources: list[Resource] | None = None,\n        extensions: Sequence[Extension] | None = None,\n        debug: bool = False,\n        log_level: Literal[\"DEBUG\", \"INFO\", \"WARNING\", \"ERROR\", \"CRITICAL\"] = \"INFO\",\n        warn_on_duplicate_resources: bool = True,\n        warn_on_duplicate_tools: bool = True,\n        warn_on_duplicate_prompts: bool = True,\n        dependencies: list[str] | None = None,\n        lifespan: Callable[[MCPServer[LifespanResultT]], AbstractAsyncContextManager[LifespanResultT]] | None = None,\n        auth: AuthSettings | None = None,\n        resource_security: ResourceSecurity = DEFAULT_RESOURCE_SECURITY,\n        request_state_security: RequestStateSecurity | None = None,\n        cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n        subscriptions: SubscriptionBus | None = None,\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,\n    ):\n        self._resource_security = resource_security\n        self.settings = Settings(\n            debug=debug,\n            log_level=log_level,\n            warn_on_duplicate_resources=warn_on_duplicate_resources,\n            warn_on_duplicate_tools=warn_on_duplicate_tools,\n            warn_on_duplicate_prompts=warn_on_duplicate_prompts,\n            dependencies=dependencies or [],\n            lifespan=lifespan,\n            auth=auth,\n        )\n        self.dependencies = self.settings.dependencies\n\n        self._tool_manager = ToolManager(tools=tools, warn_on_duplicate_tools=self.settings.warn_on_duplicate_tools)\n        self._resource_manager = ResourceManager(\n            resources=resources, warn_on_duplicate_resources=self.settings.warn_on_duplicate_resources\n        )\n        self._prompt_manager = PromptManager(warn_on_duplicate_prompts=self.settings.warn_on_duplicate_prompts)\n        # The subscriptions/listen fan-out seam (2026-07-28). The default bus is\n        # in-process; pass an `SubscriptionBus` implementation over an external pub/sub\n        # backend to fan events out across replicas.\n        self._subscriptions: SubscriptionBus = subscriptions if subscriptions is not None else InMemorySubscriptionBus()\n        self._lowlevel_server = Server(\n            name=name or \"mcp-server\",\n            title=title,\n            description=description,\n            instructions=instructions,\n            website_url=website_url,\n            icons=icons,\n            version=version,\n            cache_hints=cache_hints,\n            on_list_tools=self._handle_list_tools,\n            on_call_tool=self._handle_call_tool,\n            on_list_resources=self._handle_list_resources,\n            on_read_resource=self._handle_read_resource,\n            on_list_resource_templates=self._handle_list_resource_templates,\n            on_list_prompts=self._handle_list_prompts,\n            on_get_prompt=self._handle_get_prompt,\n            on_subscriptions_listen=ListenHandler(self._subscriptions),\n            # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n            # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n            lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n        )\n        # Ordering: inside OpenTelemetry (spans record the sealed wire form).\n        # Extension interceptors run at the handler layer, inside this\n        # boundary, so they see plaintext.\n        if request_state_security is None:\n            security = RequestStateSecurity.ephemeral()\n        else:\n            # A supplied policy usually means shared keys, where the audience claim is\n            # what separates services; an unnamed server would stamp the placeholder.\n            if not name and request_state_security.audience is None:\n                raise ValueError(_MISSING_AUDIENCE)\n            security = request_state_security\n        self._lowlevel_server.middleware.append(RequestStateBoundary(security, default_audience=self.name))\n        # User middleware runs inside the SDK's built-ins (OpenTelemetry, then the\n        # request-state boundary), outermost-first in the order given.\n        self._lowlevel_server.middleware.extend(middleware or ())\n        # Validate auth configuration\n            ),\n            instructions=self.instructions,\n            website_url=self.website_url,\n            icons=self.icons,\n        )\n\n    def get_capabilities(\n        self,\n        notification_options: NotificationOptions | None = None,\n        experimental_capabilities: dict[str, dict[str, Any]] | None = None,\n        extensions: dict[str, dict[str, Any]] | None = None,\n        *,\n        protocol_version: str | None = None,\n    ) -> types.ServerCapabilities:\n        \"\"\"Convert existing handlers to a ServerCapabilities object.\n\n        `extensions` is the SEP-2133 extension map (identifier -> settings)\n        advertised under `ServerCapabilities.extensions`; it defaults to\n        `self.extensions`.\n\n        `protocol_version` makes the subscription-delivered bits era-honest:\n        at 2026-07-28+ versions, change notifications are delivered only on\n        `subscriptions/listen` streams, so the `listChanged` flags and\n        `resources.subscribe` derive from whether that method is served -\n        `notification_options` and the legacy `resources/subscribe` handler\n        (which the modern wire cannot dispatch) are ignored. When omitted, the\n        handshake-era derivation applies unchanged.\n        \"\"\"\n        notification_options = notification_options or NotificationOptions()\n        prompts_capability = None\n        resources_capability = None\n        tools_capability = None\n        logging_capability = None\n        completions_capability = None\n\n        if protocol_version in MODERN_PROTOCOL_VERSIONS:\n            listen_served = \"subscriptions/listen\" in self._request_handlers\n            prompts_changed = tools_changed = resources_changed = subscribe = listen_served\n        else:\n            prompts_changed = notification_options.prompts_changed\n            tools_changed = notification_options.tools_changed\n            resources_changed = notification_options.resources_changed\n            subscribe = \"resources/subscribe\" in self._request_handlers\n\n        # Set prompt capabilities if handler exists\n        if \"prompts/list\" in self._request_handlers:\n            prompts_capability = types.PromptsCapability(list_changed=prompts_changed)\n\n        # Set resource capabilities if handler exists\n        if \"resources/list\" in self._request_handlers:\n            resources_capability = types.ResourcesCapability(\n                subscribe=subscribe,\n                list_changed=resources_changed,\n            )\n\n        # Set tool capabilities if handler exists\n        if \"tools/list\" in self._request_handlers:\n            tools_capability = types.ToolsCapability(list_changed=tools_changed)\n\n        # Set logging capabilities if handler exists\n        if \"logging/setLevel\" in self._request_handlers:\n            logging_capability = types.LoggingCapability()\n\n        # Set completions capabilities if handler exists\n        if \"completion/complete\" in self._request_handlers:\n            completions_capability = types.CompletionsCapability()\n\n        capabilities = types.ServerCapabilities(\n            prompts=prompts_capability,\n            resources=resources_capability,\n            tools=tools_capability,\n            logging=logging_capability,\n            experimental=experimental_capabilities,\n            extensions=extensions if extensions is not None else (self.extensions or None),\n            completions=completions_capability,\n        )\n        return capabilities\n\n    @property\n    def server_info(self) -> types.Implementation:\n        \"\"\"The `serverInfo` block describing this implementation.\n\n        Derived from the constructor's identity fields. An unversioned server\n        reports an empty `version`; the SDK never substitutes its own.\n        \"\"\"\n        return types.Implementation(\n            name=self.name,\n            version=self.version,\n            title=self.title,\n            description=self.description,\n            website_url=self.website_url,\n",
+        "returncode": 0,
+        "timestamp": 1797108343.577989,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_5viGERC0ApO5x4GqghacEvvJ",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** Capability reporting already derives modern change/subscription flags from whether `subscriptions/listen` is registered. Therefore the clean fix is a keyword-only `enable_subscriptions: bool = True` option and conditional registration; when false, the request naturally returns method-not-found and modern advertised flags become false. I\u2019ll retain the subscription bus internally so existing server context/publishing code remains unaffected.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && python - <<'PY'\\np='src/mcp/server/mcpserver/server.py'\\ns=open(p).read()\\ns=s.replace('        subscriptions: SubscriptionBus | None = None,\\\\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,', '        subscriptions: SubscriptionBus | None = None,\\\\n        enable_subscriptions: bool = True,\\\\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,')\\ns=s.replace('            on_get_prompt=self._handle_get_prompt,\\\\n            on_subscriptions_listen=ListenHandler(self._subscriptions),', '            on_get_prompt=self._handle_get_prompt,\\\\n            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),')\\nopen(p,'w').write(s)\\nPY\\n\\ngit diff -- src/mcp/server/mcpserver/server.py && grep -n 'def __init__' src/mcp/server/lowlevel/server.py | head\"}",
+            "name": "bash"
+          },
+          "id": "call_lU6zt0gIW9Yf7rwWMBbNnF4W",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_073524ebf41d8dd7006b1db27838d887d2b56394bec2279287",
+          "encrypted_content": "gAAAAABrHbJ62pICiPbZtB8-okT-C9UjJjC3pYBY9ZegkOL9KMk62c5C08ZkB7h9d9vLLZAdoaRHqsfBYHxAU2odhXYbQkfDtN81s1XUQpF2zAfDO5-VUk4xfff0WOf8cyqWJ1SQ2ptKg3WN2v7QEnPpCZGGuEI4szafGrnUnsa1VjoUKYDGimFhxech38pVkaKYSn5O3doYB-ldWU05ibD0zBoKPaY1nn6gfiQ1aAz7ZY_mYuAfuT9RwjnxQ_scPNnbtJ9cyZ693yuJbeEsu-mXL6SlJnaUQR1aT8j4cE1BfZFAitMI3OKyTsSUOB_Mx3k9BRZ_G0VEI4O75aCx4dXlYjijJ5hEp9Se6OMDdLhpA8opgPBNpx2LqJxsrW5VdVtEOESvmOmz3JdBaH6lMJOSEYMjic4RwfaCxhnI1-Pkp-DBvZJkTDhnvDOKia5XlDuLuzgDLhHfHNCVGAlWaKlmRSm0sqFx8hPfHfKi_g5BoKVvRdpTdCOP0qaPt3JvSAADSoZBaRDuBnmNizyj9cOEPQLhaH1sF60qaGcE-WQ1gOX1vdqKydOr7Easo4C9P1yJ8tVXkivbvMtEVjTg7fPmZrPz_fRtZ-6EWtukmoLKquKA-0n3Ga0-TEN_0wfqExHzTdiX3Drk8nWkSm75shycRwKpXtB3c_okf6QvzfTE5kh6UfM-3klg0yg9Gn08jsbLk4DXbQMMFEur7AXJnAleTUGjyo6sy-ze5tCY8Zzp4zuF88pbiIkmDKtJtfNEegO8Qh3N6wWw1oHaJuMKHwzM1Ka72dIv__e1irlsj81fbtSDWdhEJQmlJ9RbY-HPr4lfSZXZaa3L2r3Rr6WW-Z7d7bR9onecZ-9IJSWo-rwS9Wqsr0tkF0NZGYMiySF28uH9uuP9sjEG81ifKzxLOpI-EsgFSdvqMxnlOkkLrFXiw9ESZQLpZqWQV2dZYWrjkTv9bDemeruOAKuF7kGJG--7oWU8sZLGTeRho3PR_Qj4JsamtrPQcs2qamWjE2TYva_-HVdIXfHJpwKe3tCKLRSWUHY0YuvGPah7eSlPfP3jR4spmq7c5LJyyVqh5N2nTeFMuOxqg98DwcdJ6qKZsA6j_WrXKQPKMpbDDW-nObZWK62Sbik2taFbVbRq0e4dtWWXfEK8mZVcVq3VJW9ypXmveQv7dcI_mlW5jBciQ7SUwRViunra59evuCq16OZy2-6vpbj-q4K6yGTC3gQvZi4TbfyvTmPZ1XivLGJ41Y7QnV_KKTVVRns3zGs9_lq3W95x1PhAJBJYx6IUWjpw6hLyBL722V3mJ49IUjZFjhJQxtDNeGYLQEg0FeGpSNBevwJf3ZwRnyky5L9QKnUJi29PjXf4eBljlXyvifWE_wYs3VfL96X4_1LKZNBloYaQeQX5gPu7Og4vfbnBO5aK4BVAwW8_GTBpfJByadsVmpruTTv0XbeC3tmA6_fkIbo0fbRvXi7A9YYfYDXQIlO2Uwl5aS5rI2bqXTKAVUa6r7m9OCkeEv_Ay6-_wgJi-GZPrsWjtUZ-7mSiz2slYzVl6jxZYvRL1Cw7l9Rv5GODqg4SaQEdoiqcAGerq9zKGZf6bPRwccsQNWk0tSHzJseQP2sxVeDYSbcV89yCN6OFrkx3HJXOclSuqi08l4jNIgz4cbEbcw5swe2xaNOETk2XyjvCerY3LcUtLu2RrS46TgfiHLveGXbgGCJKA0S73G6f7d3spCodE9U3M2CSFBNppSQ_ezj3ENyhGVKDefs94J-ftuDblozjgvHcHewuMt0nGmzoxXyRDxaNqUIyWyertJYYlHTSt4D5vI2X9k_MMBhYbCkrBkxw7-WlJLpxhA5aBKc36WpNOmDrbPh59__zd5j0Dw0xi-pfmocYLIM4w2EcjBWu1uLClqa4YRNqt-ld0o0oNVuuFeSNFU7ZQLEohP-BuUWigIaGZiw4iR-Mr83thgByKC5TWMl8y8JP2L1oMXWs6qnBwHVFuViJ1RBUZIEmyeEBWqn1wgKmYTMx7qa2jdpA8fZ50r5jPizUaHIRxOsnmXx7iQyltHj2RyCncdWDtuJVhk4FH7t8IrwMcxcoIzRG0p6jFt8qTTDNjiC2J1_4jL95gFxJKk3gjQLUkPhPMV6W31eysKH1L_cESjRx9TVu5qeMa7ADWo0eTst5Nr4nqZhhpPU2PiUajmDE7O6UdIohNTsLkBIyJMiW71S8J_aNqXhybWH78ADohhX4NYpIlFz0gUUIWCDGlqstZrDPIB-EVQoQIBupDxAg0trU6duaBytnsOP8WjHi44aoUZ02SGay-X0A9Tbgll_zBSzdf3JtsjFzlUyMxSlS2TVuOGC6giIZtdH1JrTBVXVWPhK4wVSJyjAeT9Mdg7D6w5BV3nxiZE1kdsi63sDuwrpIaCJ26LcGfaqy63v50GfnBk3fodIwVPtOcBQQfXznioJ63ZNHz_zuT_N6RvMKNNHQq0S8UuxJQdq4p43fdDXqc5JXlKX8jvi5Fxv2Rd0lfvyLBFJoCMMcVcI9h4bof39PRH1mbmCy6LadMrhlBUFZsjzGIufnvEInj8ekkxmGh8FGENOnnUytwjU7Kd1bToBVoBrRb-L9DbaEAmICsUuXahki5h0lbUgHujyYsIyA8EY9z4PIjCJyFM6uKLEGwapj9aLXLXDu098RFFHGDn3zXiHJITjzOgIC6Ic6Sqdk4_BCVB2lhikdcnZTzzq86uU0r2mf3_ZuJalqvoSulgZHtF0ZUcw2U3pnuTb-qK2CBXhzu5ha515VW0DUKVsDYdJbfbb8pAP2sH5brCjrYYD8c1q3vorlqT25ozu_EJQ75O9L2E_M42y-wUzKN39cn4gwO0mi7hSBe3qx2jGoP0cdHoOsxh4LgxJMDPc5T9R4_4or2y2sCCz-eo1UbSW8QV6qT-j9ZvRbX5rIMMjAIGyDXdfcS3RQXDSv1j8YUWOqKBT7FqRe8c5ZKuZbdt6INhpukPinfKVSFGNn4wWKuLkkIPujZjcxbLYSiKDuX-UQeVh5C4Yhgrp2Yh8IOg9eNjky_x6KL0GwHtYWlmNomE6pVOMR4F1s6WqoYmXnWf_V9Pn6EAgfbayORPCw7k67XKFvS5y_y0KvwHJzOSk4oB8p-E8LDbtgfdIRfW-nOsfISneKuySDBVOzvJu1sWpCVbG3YTrE2TS6hBBC5maKXcBlZtTdK-s7gxipCaNdZiVcWic8AmHnUwH_AFyjvoXJUNB517fXdPC-D9ZjAYvoe2GKOPigIdGaib1zE084HLH6RgTxcMc63ook6c4U_8PrurruRJ6XJEzidl4vA_kv5aRJlGxU93H9ELgHMcPmLpgtGQK6H60yFaATIapW2Jv-xGirEmgSnaqftKNqlj-Yu85egFp_xnG44T5FwgaGCKwBeT1BsDfLeWWaclEEmENa1gcN1d9CvXgxtX5AisV_toCTFeS5KQpvdIGYgzgxlXJxS5CyR6LtpDue_4gduaxD9IvZ-A--J8FHSXoIDBWTYvHccfUHx2tOpIFwleBBVuqNXEvyln4teNSmgzEtOsv0fQStZR7gPqJl2E2VPO051l7Tt6QfZiYxoADjpbYwf8NNqxERW9ZuuLnJb198pYoglQSoMQ6SVHeaxGPyIHJXAS7z1A3eLZVOdO-W5iP-U-0k2ScTh5zAE9VomFLHLJscSPAyoPuYYcWjPjjoxwYXaopKtr93MOOzOiWLzgV9Hs7xld3DxF8mBYt29fGAOgH7OoKns23UGdq95IzwfFxmRfOL796HmmEhC8rw1vtMkzlz9AkMFGObZLRieUc7gtD9-2Hgl771yNNSSz9CnPME-0n3wxB34zGl0nY32J1jCW6l0q8krmmOMwiUMcTXbAGAoG13ENm_t4mJ-FlcosDXd_6oKsSXliVqeV7hScjjZP3LJDq4Cnn19UvDDf6WEM5bGuKKbz3oJtQUPiMIzlSVZJ1aaYvM1NRTHwKSSv4zGCAnVZUGzV13DIQAZSX2k2V-GquWo3khME7_evplcvQE017jzCfDqVGkPBOctZMySksEX69F81jeTfbU9z_HZo2vuixIC4mhm3Rx2ENaTrHbZD0f5vCqfAEhRh1nAz_BqezP-JXXmGcZRbp6ubIUl5t-BBhXroiLtkz2Kc6eqrrXyMQrARZl72-Qb6RG",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                456
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "924172d8e47b4d47f56a025f4fca2ee541fd23dd61087d12c2a982bd33257ba0"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && python - <<'PY'\np='src/mcp/server/mcpserver/server.py'\ns=open(p).read()\ns=s.replace('        subscriptions: SubscriptionBus | None = None,\\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,', '        subscriptions: SubscriptionBus | None = None,\\n        enable_subscriptions: bool = True,\\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,')\ns=s.replace('            on_get_prompt=self._handle_get_prompt,\\n            on_subscriptions_listen=ListenHandler(self._subscriptions),', '            on_get_prompt=self._handle_get_prompt,\\n            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),')\nopen(p,'w').write(s)\nPY\n\ngit diff -- src/mcp/server/mcpserver/server.py && grep -n 'def __init__' src/mcp/server/lowlevel/server.py | head",
+            "tool_call_id": "call_lU6zt0gIW9Yf7rwWMBbNnF4W"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db277a38487d2909dc3045ec6f0e0",
+          "created": 1797108343,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** Capability reporting already derives modern change/subscription flags from whether `subscriptions/listen` is registered. Therefore the clean fix is a keyword-only `enable_subscriptions: bool = True` option and conditional registration; when false, the request naturally returns method-not-found and modern advertised flags become false. I\u2019ll retain the subscription bus internally so existing server context/publishing code remains unaffected.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && python - <<'PY'\\np='src/mcp/server/mcpserver/server.py'\\ns=open(p).read()\\ns=s.replace('        subscriptions: SubscriptionBus | None = None,\\\\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,', '        subscriptions: SubscriptionBus | None = None,\\\\n        enable_subscriptions: bool = True,\\\\n        middleware: Sequence[ServerMiddleware[Any]] | None = None,')\\ns=s.replace('            on_get_prompt=self._handle_get_prompt,\\\\n            on_subscriptions_listen=ListenHandler(self._subscriptions),', '            on_get_prompt=self._handle_get_prompt,\\\\n            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),')\\nopen(p,'w').write(s)\\nPY\\n\\ngit diff -- src/mcp/server/mcpserver/server.py && grep -n 'def __init__' src/mcp/server/lowlevel/server.py | head\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_lU6zt0gIW9Yf7rwWMBbNnF4W",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_073524ebf41d8dd7006b1db27838d887d2b56394bec2279287",
+                    "encrypted_content": "gAAAAABrHbJ62pICiPbZtB8-okT-C9UjJjC3pYBY9ZegkOL9KMk62c5C08ZkB7h9d9vLLZAdoaRHqsfBYHxAU2odhXYbQkfDtN81s1XUQpF2zAfDO5-VUk4xfff0WOf8cyqWJ1SQ2ptKg3WN2v7QEnPpCZGGuEI4szafGrnUnsa1VjoUKYDGimFhxech38pVkaKYSn5O3doYB-ldWU05ibD0zBoKPaY1nn6gfiQ1aAz7ZY_mYuAfuT9RwjnxQ_scPNnbtJ9cyZ693yuJbeEsu-mXL6SlJnaUQR1aT8j4cE1BfZFAitMI3OKyTsSUOB_Mx3k9BRZ_G0VEI4O75aCx4dXlYjijJ5hEp9Se6OMDdLhpA8opgPBNpx2LqJxsrW5VdVtEOESvmOmz3JdBaH6lMJOSEYMjic4RwfaCxhnI1-Pkp-DBvZJkTDhnvDOKia5XlDuLuzgDLhHfHNCVGAlWaKlmRSm0sqFx8hPfHfKi_g5BoKVvRdpTdCOP0qaPt3JvSAADSoZBaRDuBnmNizyj9cOEPQLhaH1sF60qaGcE-WQ1gOX1vdqKydOr7Easo4C9P1yJ8tVXkivbvMtEVjTg7fPmZrPz_fRtZ-6EWtukmoLKquKA-0n3Ga0-TEN_0wfqExHzTdiX3Drk8nWkSm75shycRwKpXtB3c_okf6QvzfTE5kh6UfM-3klg0yg9Gn08jsbLk4DXbQMMFEur7AXJnAleTUGjyo6sy-ze5tCY8Zzp4zuF88pbiIkmDKtJtfNEegO8Qh3N6wWw1oHaJuMKHwzM1Ka72dIv__e1irlsj81fbtSDWdhEJQmlJ9RbY-HPr4lfSZXZaa3L2r3Rr6WW-Z7d7bR9onecZ-9IJSWo-rwS9Wqsr0tkF0NZGYMiySF28uH9uuP9sjEG81ifKzxLOpI-EsgFSdvqMxnlOkkLrFXiw9ESZQLpZqWQV2dZYWrjkTv9bDemeruOAKuF7kGJG--7oWU8sZLGTeRho3PR_Qj4JsamtrPQcs2qamWjE2TYva_-HVdIXfHJpwKe3tCKLRSWUHY0YuvGPah7eSlPfP3jR4spmq7c5LJyyVqh5N2nTeFMuOxqg98DwcdJ6qKZsA6j_WrXKQPKMpbDDW-nObZWK62Sbik2taFbVbRq0e4dtWWXfEK8mZVcVq3VJW9ypXmveQv7dcI_mlW5jBciQ7SUwRViunra59evuCq16OZy2-6vpbj-q4K6yGTC3gQvZi4TbfyvTmPZ1XivLGJ41Y7QnV_KKTVVRns3zGs9_lq3W95x1PhAJBJYx6IUWjpw6hLyBL722V3mJ49IUjZFjhJQxtDNeGYLQEg0FeGpSNBevwJf3ZwRnyky5L9QKnUJi29PjXf4eBljlXyvifWE_wYs3VfL96X4_1LKZNBloYaQeQX5gPu7Og4vfbnBO5aK4BVAwW8_GTBpfJByadsVmpruTTv0XbeC3tmA6_fkIbo0fbRvXi7A9YYfYDXQIlO2Uwl5aS5rI2bqXTKAVUa6r7m9OCkeEv_Ay6-_wgJi-GZPrsWjtUZ-7mSiz2slYzVl6jxZYvRL1Cw7l9Rv5GODqg4SaQEdoiqcAGerq9zKGZf6bPRwccsQNWk0tSHzJseQP2sxVeDYSbcV89yCN6OFrkx3HJXOclSuqi08l4jNIgz4cbEbcw5swe2xaNOETk2XyjvCerY3LcUtLu2RrS46TgfiHLveGXbgGCJKA0S73G6f7d3spCodE9U3M2CSFBNppSQ_ezj3ENyhGVKDefs94J-ftuDblozjgvHcHewuMt0nGmzoxXyRDxaNqUIyWyertJYYlHTSt4D5vI2X9k_MMBhYbCkrBkxw7-WlJLpxhA5aBKc36WpNOmDrbPh59__zd5j0Dw0xi-pfmocYLIM4w2EcjBWu1uLClqa4YRNqt-ld0o0oNVuuFeSNFU7ZQLEohP-BuUWigIaGZiw4iR-Mr83thgByKC5TWMl8y8JP2L1oMXWs6qnBwHVFuViJ1RBUZIEmyeEBWqn1wgKmYTMx7qa2jdpA8fZ50r5jPizUaHIRxOsnmXx7iQyltHj2RyCncdWDtuJVhk4FH7t8IrwMcxcoIzRG0p6jFt8qTTDNjiC2J1_4jL95gFxJKk3gjQLUkPhPMV6W31eysKH1L_cESjRx9TVu5qeMa7ADWo0eTst5Nr4nqZhhpPU2PiUajmDE7O6UdIohNTsLkBIyJMiW71S8J_aNqXhybWH78ADohhX4NYpIlFz0gUUIWCDGlqstZrDPIB-EVQoQIBupDxAg0trU6duaBytnsOP8WjHi44aoUZ02SGay-X0A9Tbgll_zBSzdf3JtsjFzlUyMxSlS2TVuOGC6giIZtdH1JrTBVXVWPhK4wVSJyjAeT9Mdg7D6w5BV3nxiZE1kdsi63sDuwrpIaCJ26LcGfaqy63v50GfnBk3fodIwVPtOcBQQfXznioJ63ZNHz_zuT_N6RvMKNNHQq0S8UuxJQdq4p43fdDXqc5JXlKX8jvi5Fxv2Rd0lfvyLBFJoCMMcVcI9h4bof39PRH1mbmCy6LadMrhlBUFZsjzGIufnvEInj8ekkxmGh8FGENOnnUytwjU7Kd1bToBVoBrRb-L9DbaEAmICsUuXahki5h0lbUgHujyYsIyA8EY9z4PIjCJyFM6uKLEGwapj9aLXLXDu098RFFHGDn3zXiHJITjzOgIC6Ic6Sqdk4_BCVB2lhikdcnZTzzq86uU0r2mf3_ZuJalqvoSulgZHtF0ZUcw2U3pnuTb-qK2CBXhzu5ha515VW0DUKVsDYdJbfbb8pAP2sH5brCjrYYD8c1q3vorlqT25ozu_EJQ75O9L2E_M42y-wUzKN39cn4gwO0mi7hSBe3qx2jGoP0cdHoOsxh4LgxJMDPc5T9R4_4or2y2sCCz-eo1UbSW8QV6qT-j9ZvRbX5rIMMjAIGyDXdfcS3RQXDSv1j8YUWOqKBT7FqRe8c5ZKuZbdt6INhpukPinfKVSFGNn4wWKuLkkIPujZjcxbLYSiKDuX-UQeVh5C4Yhgrp2Yh8IOg9eNjky_x6KL0GwHtYWlmNomE6pVOMR4F1s6WqoYmXnWf_V9Pn6EAgfbayORPCw7k67XKFvS5y_y0KvwHJzOSk4oB8p-E8LDbtgfdIRfW-nOsfISneKuySDBVOzvJu1sWpCVbG3YTrE2TS6hBBC5maKXcBlZtTdK-s7gxipCaNdZiVcWic8AmHnUwH_AFyjvoXJUNB517fXdPC-D9ZjAYvoe2GKOPigIdGaib1zE084HLH6RgTxcMc63ook6c4U_8PrurruRJ6XJEzidl4vA_kv5aRJlGxU93H9ELgHMcPmLpgtGQK6H60yFaATIapW2Jv-xGirEmgSnaqftKNqlj-Yu85egFp_xnG44T5FwgaGCKwBeT1BsDfLeWWaclEEmENa1gcN1d9CvXgxtX5AisV_toCTFeS5KQpvdIGYgzgxlXJxS5CyR6LtpDue_4gduaxD9IvZ-A--J8FHSXoIDBWTYvHccfUHx2tOpIFwleBBVuqNXEvyln4teNSmgzEtOsv0fQStZR7gPqJl2E2VPO051l7Tt6QfZiYxoADjpbYwf8NNqxERW9ZuuLnJb198pYoglQSoMQ6SVHeaxGPyIHJXAS7z1A3eLZVOdO-W5iP-U-0k2ScTh5zAE9VomFLHLJscSPAyoPuYYcWjPjjoxwYXaopKtr93MOOzOiWLzgV9Hs7xld3DxF8mBYt29fGAOgH7OoKns23UGdq95IzwfFxmRfOL796HmmEhC8rw1vtMkzlz9AkMFGObZLRieUc7gtD9-2Hgl771yNNSSz9CnPME-0n3wxB34zGl0nY32J1jCW6l0q8krmmOMwiUMcTXbAGAoG13ENm_t4mJ-FlcosDXd_6oKsSXliVqeV7hScjjZP3LJDq4Cnn19UvDDf6WEM5bGuKKbz3oJtQUPiMIzlSVZJ1aaYvM1NRTHwKSSv4zGCAnVZUGzV13DIQAZSX2k2V-GquWo3khME7_evplcvQE017jzCfDqVGkPBOctZMySksEX69F81jeTfbU9z_HZo2vuixIC4mhm3Rx2ENaTrHbZD0f5vCqfAEhRh1nAz_BqezP-JXXmGcZRbp6ubIUl5t-BBhXroiLtkz2Kc6eqrrXyMQrARZl72-Qb6RG",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          456
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "924172d8e47b4d47f56a025f4fca2ee541fd23dd61087d12c2a982bd33257ba0"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 381,
+            "prompt_tokens": 6577,
+            "total_tokens": 6958,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 63,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 1839,
+              "cached_tokens": 4735,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 1839,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 1839,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00046802499999999995,
+        "timestamp": 1797108347.158298
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\ndiff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n109:    def __init__(self, prompts_changed: bool = False, resources_changed: bool = False, tools_changed: bool = False):\n131:    def __init__(\n214:    def __init__(\n306:    def __init__(\n</output>",
+      "extra": {
+        "raw_output": "diff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n109:    def __init__(self, prompts_changed: bool = False, resources_changed: bool = False, tools_changed: bool = False):\n131:    def __init__(\n214:    def __init__(\n306:    def __init__(\n",
+        "returncode": 0,
+        "timestamp": 1797108347.442548,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_lU6zt0gIW9Yf7rwWMBbNnF4W",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The constructor change is in place, and low-level capability derivation confirms it will drive the advertised flags. I\u2019ll run a focused runtime check for both default and disabled configurations, then create and inspect the required source-only patch.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && PYTHONPATH=src:src/mcp-types python - <<'PY'\\nfrom mcp.server import MCPServer\\nfrom mcp.server.lowlevel.server import MODERN_PROTOCOL_VERSIONS\\n\\nversion = next(iter(MODERN_PROTOCOL_VERSIONS))\\nfor enabled in (True, False):\\n    server = MCPServer('check', enable_subscriptions=enabled)\\n    handlers = server._lowlevel_server._request_handlers\\n    assert ('subscriptions/listen' in handlers) is enabled\\n    caps = server._lowlevel_server.get_capabilities(protocol_version=version)\\n    print(enabled, caps.model_dump(by_alias=True, exclude_none=True))\\n    if not enabled:\\n        assert not caps.tools.list_changed\\n        assert not caps.prompts.list_changed\\n        assert not caps.resources.list_changed\\n        assert not caps.resources.subscribe\\nPY\"}",
+            "name": "bash"
+          },
+          "id": "call_HObWsKX66rZGFHGCvsiUd6wu",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_073524ebf41d8dd7006b1db27c33a887d2a34feff71484d791",
+          "encrypted_content": "gAAAAABrHbJ-OHEGNWybgwiIV-_FrHL66_gRGrjk3NRcCyJU9kUuMMSXFmr15yJfvJx8UnnCAFNCjEKWr-IICJWnZ4DwJyrg6q3h5Ksi-p6RoYQi2izfykDpTLEjU88W2bbFO0EtSKlmNtT13idviaZXRBxp14XyH704FRZVKtvS3e8R6YtpgRTNIxApSunldVxxW0c69nOo_0Eq8ugMWPCyjTTnh6wVCRhwVbpXRNAKVILyyt6ifw2dDmAtZ8CWNaYgnT0k1Hck6MLBb4UlyftjcYiAIOVWygoeboRPraeW3VHarMvu1mdB_aPbNIgR_z7jig9QXAusjJ9_lggSBzNJzFh9sVOc1_O_OpH5q2kd_u4S08OUmP-AfN3cQqrN4owBEz7rdD9ITmlOKiMsj6oNykwJgedeNPoaGaQXQQ4TolDz_up6g2uL5LUT0faa5g7uY8kHYpsrAk0yU-tpzYoqCXkzEY3Of4ObXBKYWFQtrM6BbopwNFLVRFJQxAfcXnSa_O4vpiatZ3hIpGQVKGun8WNrpSFK8zBQJLKlCzzOG_5DbK98AxH8PMyzOg3pUc-aJBHW6KLjqQP874oa5Rc1F2ruIRaoRdA4YZdmkcsUlGw8S4FNEV_VJCxbWZesOKRZIFjyJXV4xO7Mue-rZxQsjun5xTNeO5zhPO1giD2HUZ2kX2xWIKY25ItWfmpdRXypnes33xyOrwWLJBdmSdrM49bZGeKW91DysjJOnlHtwUtwg_GGbG4z_jqcUuWEi1UiVqnB-HFIItbWNJyzf_jpaQosCAv-GJC7zcqsm8HKsbMH-epLreYRJfyGdgFFoSHxf69gX_16eyJUtsLe2VdJmN-9GKVfCLJ8E3U5HUs4wJULo86_P2WtzXX2iSm3sijUusRhZ-Oyorxgi3cwxLg84QJA42uRy8_3ss-gP0rBGpv9SkCtJUs6Zqq8cfIQ9rZp3JM22uza0INUvEv1Vy5oFaKJo0cEXgv8QZiXEFP1Ctisw103r2G66QyDyVnxqR_D4qI0de5dqvVB3QBbJ-U6lePVNgnv-jytwNAu4NBxR0-zVsecyVmetZpO_fQTZGM2gWgJxIi-fWdLbq3nAUsqXT_HybI6kSdHFCC5VERJowpK2ZZVpT1VeHRIkytPndE78_iXSHbUfZl-MKXwWrfOLdDRsfctRFdcfkdls87qVRr48Yv8otn6bXkz_Xyr0rGIAoyGCiNm7t2NsUCuiQ9UGFc6TibzQFTsU1yFJE93e9pKYycWoSkJgQy5iAmZcDdxOhZ6zRzmyo5p03hA8QSH0o0Cf0aoNRNwhtJx2thwaZrs4uNFmgBSMDuWsteWeT-hKO9K4YbQHuJiSbhg-c0s7D69WNb4Rtve-zzYe-M7dTp6jBR3cjE05y7R-tEusIbSX1mcGQsTHkQsecWw9FE5g9tBG6eHftcF3ZpnjrO0RNZHpA2Z6WZGKtbD5AQc6WxSVJ96M_H243otcjv6GZL1wccLL5bBSiJ1jw8CH3ehxaP03uI_G7m7lZiX0PCDt_jgF3vSG_mg1Vpa8GyL9HSYTN9-_l9M930POz2RD0VPYQdqOAG0CK0v9cXe8dj8qt0xTLywHV2EaVLH2AGlgVk97PDCT4d0PnNuhSdhQQz43131Q7yqaBQ4fNj-GnPaPPnKmIqzDugkuEogmGCJ53ySpbpD2NiP3gMiNHWRVbNETz12ak-edBN62u26Mj35sKcgwZQNSAcbwGMpfybcFlXoQ1WBUMsfqAzUgvfs1hmQJP7yz9PzU39IdtopeUbRDZzxKJi3Bs1NjgYJoMt3JDsEY3WNleLnBUFKBfSW7mWAJWwsLRB1xEcuNl6fAy9IBbzVldEKJDl_6pHHxstvDnDfXnalVLJvjiKJNjSedGaNRDgC3IlxRORYDUQADlBzAuofreHajvmKZpLwOytfjDTuW44AQf8zH8qj4VRRHxvcbk9B1lIMbK2EYzEFP_uLimBpid2AlpKMiDPSPwI1tkJ8JEfwybBJih75ucJC76qcGXzG1EIzePexbOGI6NIu955kWjf6hu79heTdoM93d6FURR5gyrgMlpLGkrvK9nH3_0b3YJXgnaf7ZnGWg-MPxLXyopiEvXqAmOoeVn1srbAEoe9y3m4oTHVJneIe95DHISJ0fvtHyEEyhO-iul6qdxoMiagMjSgo9xzMbSrreerspL5rxl4X52YA7hnaOV2YzZH-mcBtDCjsnjVx9TEaJ5U-Fk-qVw4ifb3SppTY4sS8QcSzv8mqbO3XaJbIMlPloIgeGL5gxL2JLs5NcEmM89Tr-gvAEOa3NlZRqOc8yjuuO77BKsEgcqXRpfahTZYo7w957YAnn8hhhuRkgic79W8YByLRegZRqMk2V0BYNmnl6g4XRfcdLYoZSSY-Vy9ShYuH2X4pJnd34R6g_pU8qQIsgcAZetKs8qXlXsXV7q-75Fy4Ooa0UiSxKo34mii0E_ijoCatAocUjrx0jfjqn9DGyDUpzOy6Mkrddo8bI70YhO0ih0wXdcmwzZVSEeKB1c52I_SXt3v9XgfFBtkBygRhtE-EBVVt8v1O-oppiBOF8ELpRgJrpOQsZkrBfoG1Cxe3Jha5qYFu2tP9NfvxnFi41aoD3FyDnu-qyhJRO7QhOHl2n1VF1IgWyLtUGXx0ex9NAQoj60qt2-x436b4rywqZORy6oBl5AfS7ay3yMZeEeLwFCKDpRjIW_QbpfOpKbhrYsb7E0q3n3vfX_d89aZGo6dqI70SDezdIZHfkF7CR0HpEh741QmpZL9GNKWaMcfCMyzsVi9z5fRKU3lMJ-ZLFX8woDILQQti4o1EgMRAwcoDyCPwACoZUNG8Y0fdbqmoRWaSj-lm3pOldKQ-SSe_nVCUSYk8G0fBgjihmVMu1-35xCLaujMLKWkEbZJit-qfFKfJYDxTJi0wuwInBfV9UCEq1aUPYgeqHmwm0-ypj0UY0o_Wsyf4Ni4iqDcQn7Dk7HRRg4qzeCuLYQJLBYJyWhnrj4fWzBGQW9snYtfUhJJ66GZPm8Tgtf9mVFvQYFxgtCgB1z8jm76yZaCyQHA9E8Bw-VjDEhzkeoBojLiKBqazmFjdwxEkj7IB4nXKdtmShA__TBvoYIrzu4Ky33V24bljphwHwatD2aJWT_1dUCA1S_vskcSW-fU5GigroAPjwDeOUEUQ39-Lt7aYrnZduHMUd3WW7gkUeCA47wVL1_6UKL5DzS9PlaYyQ-34a81GM8vk0qKjKEeVnT0rMZwDRABNYu5p9-Olock-P-lMMZRS9LnTbEN5WkS1uWu5aaKS1Hv_hjOoopEObn0CjU6Z-GeqIbF8H8R8MDeawH8kgNDLUBNdfssEW_jCmWOME5dSMVR4dzqn_TJQfI5zFDdwhMbbdrJ2sY9wZsulQBDlPB0CA2r2gg9dP0YjAaOz6qFBXwE8Nzry49TMipofaBfL-mrM8-8jHS9ja3oxxcGtjhiym6Sy-V5-tTrR7GEUvIHsv3DWXdOyh5vZJZZu-AImzotcjOBzWmnP7EL4GabZ2tLRUbxT84Tu_Iu13zR_Slhu9GZPH9rjT-FYogC7D07UivC6ETeIVlzp3zSkqj0vfcSSGrmwvrJ7fizEo2rNPR94tmDbcLy_s9x3nbufE4FjaJalJ0eUbUNs57QIrUU26erl5RVsvcYSq8o5-44W9KRIfUI9etDIP6WN2p1fravsenEOOz0a5fR3nfQafONgDnblhuzZMlTf-W0hK-RRnm663gjzE06s7TOGy3eGLrZSa-O1m3aSWzfw3gb6g55zZHJKBIiyuHvltLTYCcOVaUjGk4TtUyB047ygGOHTrgbOkWs7oagp2rlK3_QBdcvw2C2izesIknxTNZKhNFiQ1H3LuWPqfEA=",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                264
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "3f6a62306c90f8502f89a95e69cb2d8836fd35f191183d772bab5a3144f1e704"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && PYTHONPATH=src:src/mcp-types python - <<'PY'\nfrom mcp.server import MCPServer\nfrom mcp.server.lowlevel.server import MODERN_PROTOCOL_VERSIONS\n\nversion = next(iter(MODERN_PROTOCOL_VERSIONS))\nfor enabled in (True, False):\n    server = MCPServer('check', enable_subscriptions=enabled)\n    handlers = server._lowlevel_server._request_handlers\n    assert ('subscriptions/listen' in handlers) is enabled\n    caps = server._lowlevel_server.get_capabilities(protocol_version=version)\n    print(enabled, caps.model_dump(by_alias=True, exclude_none=True))\n    if not enabled:\n        assert not caps.tools.list_changed\n        assert not caps.prompts.list_changed\n        assert not caps.resources.list_changed\n        assert not caps.resources.subscribe\nPY",
+            "tool_call_id": "call_HObWsKX66rZGFHGCvsiUd6wu"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db27b83d087d28cedc1be9b53b126",
+          "created": 1797108347,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The constructor change is in place, and low-level capability derivation confirms it will drive the advertised flags. I\u2019ll run a focused runtime check for both default and disabled configurations, then create and inspect the required source-only patch.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && PYTHONPATH=src:src/mcp-types python - <<'PY'\\nfrom mcp.server import MCPServer\\nfrom mcp.server.lowlevel.server import MODERN_PROTOCOL_VERSIONS\\n\\nversion = next(iter(MODERN_PROTOCOL_VERSIONS))\\nfor enabled in (True, False):\\n    server = MCPServer('check', enable_subscriptions=enabled)\\n    handlers = server._lowlevel_server._request_handlers\\n    assert ('subscriptions/listen' in handlers) is enabled\\n    caps = server._lowlevel_server.get_capabilities(protocol_version=version)\\n    print(enabled, caps.model_dump(by_alias=True, exclude_none=True))\\n    if not enabled:\\n        assert not caps.tools.list_changed\\n        assert not caps.prompts.list_changed\\n        assert not caps.resources.list_changed\\n        assert not caps.resources.subscribe\\nPY\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_HObWsKX66rZGFHGCvsiUd6wu",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_073524ebf41d8dd7006b1db27c33a887d2a34feff71484d791",
+                    "encrypted_content": "gAAAAABrHbJ-OHEGNWybgwiIV-_FrHL66_gRGrjk3NRcCyJU9kUuMMSXFmr15yJfvJx8UnnCAFNCjEKWr-IICJWnZ4DwJyrg6q3h5Ksi-p6RoYQi2izfykDpTLEjU88W2bbFO0EtSKlmNtT13idviaZXRBxp14XyH704FRZVKtvS3e8R6YtpgRTNIxApSunldVxxW0c69nOo_0Eq8ugMWPCyjTTnh6wVCRhwVbpXRNAKVILyyt6ifw2dDmAtZ8CWNaYgnT0k1Hck6MLBb4UlyftjcYiAIOVWygoeboRPraeW3VHarMvu1mdB_aPbNIgR_z7jig9QXAusjJ9_lggSBzNJzFh9sVOc1_O_OpH5q2kd_u4S08OUmP-AfN3cQqrN4owBEz7rdD9ITmlOKiMsj6oNykwJgedeNPoaGaQXQQ4TolDz_up6g2uL5LUT0faa5g7uY8kHYpsrAk0yU-tpzYoqCXkzEY3Of4ObXBKYWFQtrM6BbopwNFLVRFJQxAfcXnSa_O4vpiatZ3hIpGQVKGun8WNrpSFK8zBQJLKlCzzOG_5DbK98AxH8PMyzOg3pUc-aJBHW6KLjqQP874oa5Rc1F2ruIRaoRdA4YZdmkcsUlGw8S4FNEV_VJCxbWZesOKRZIFjyJXV4xO7Mue-rZxQsjun5xTNeO5zhPO1giD2HUZ2kX2xWIKY25ItWfmpdRXypnes33xyOrwWLJBdmSdrM49bZGeKW91DysjJOnlHtwUtwg_GGbG4z_jqcUuWEi1UiVqnB-HFIItbWNJyzf_jpaQosCAv-GJC7zcqsm8HKsbMH-epLreYRJfyGdgFFoSHxf69gX_16eyJUtsLe2VdJmN-9GKVfCLJ8E3U5HUs4wJULo86_P2WtzXX2iSm3sijUusRhZ-Oyorxgi3cwxLg84QJA42uRy8_3ss-gP0rBGpv9SkCtJUs6Zqq8cfIQ9rZp3JM22uza0INUvEv1Vy5oFaKJo0cEXgv8QZiXEFP1Ctisw103r2G66QyDyVnxqR_D4qI0de5dqvVB3QBbJ-U6lePVNgnv-jytwNAu4NBxR0-zVsecyVmetZpO_fQTZGM2gWgJxIi-fWdLbq3nAUsqXT_HybI6kSdHFCC5VERJowpK2ZZVpT1VeHRIkytPndE78_iXSHbUfZl-MKXwWrfOLdDRsfctRFdcfkdls87qVRr48Yv8otn6bXkz_Xyr0rGIAoyGCiNm7t2NsUCuiQ9UGFc6TibzQFTsU1yFJE93e9pKYycWoSkJgQy5iAmZcDdxOhZ6zRzmyo5p03hA8QSH0o0Cf0aoNRNwhtJx2thwaZrs4uNFmgBSMDuWsteWeT-hKO9K4YbQHuJiSbhg-c0s7D69WNb4Rtve-zzYe-M7dTp6jBR3cjE05y7R-tEusIbSX1mcGQsTHkQsecWw9FE5g9tBG6eHftcF3ZpnjrO0RNZHpA2Z6WZGKtbD5AQc6WxSVJ96M_H243otcjv6GZL1wccLL5bBSiJ1jw8CH3ehxaP03uI_G7m7lZiX0PCDt_jgF3vSG_mg1Vpa8GyL9HSYTN9-_l9M930POz2RD0VPYQdqOAG0CK0v9cXe8dj8qt0xTLywHV2EaVLH2AGlgVk97PDCT4d0PnNuhSdhQQz43131Q7yqaBQ4fNj-GnPaPPnKmIqzDugkuEogmGCJ53ySpbpD2NiP3gMiNHWRVbNETz12ak-edBN62u26Mj35sKcgwZQNSAcbwGMpfybcFlXoQ1WBUMsfqAzUgvfs1hmQJP7yz9PzU39IdtopeUbRDZzxKJi3Bs1NjgYJoMt3JDsEY3WNleLnBUFKBfSW7mWAJWwsLRB1xEcuNl6fAy9IBbzVldEKJDl_6pHHxstvDnDfXnalVLJvjiKJNjSedGaNRDgC3IlxRORYDUQADlBzAuofreHajvmKZpLwOytfjDTuW44AQf8zH8qj4VRRHxvcbk9B1lIMbK2EYzEFP_uLimBpid2AlpKMiDPSPwI1tkJ8JEfwybBJih75ucJC76qcGXzG1EIzePexbOGI6NIu955kWjf6hu79heTdoM93d6FURR5gyrgMlpLGkrvK9nH3_0b3YJXgnaf7ZnGWg-MPxLXyopiEvXqAmOoeVn1srbAEoe9y3m4oTHVJneIe95DHISJ0fvtHyEEyhO-iul6qdxoMiagMjSgo9xzMbSrreerspL5rxl4X52YA7hnaOV2YzZH-mcBtDCjsnjVx9TEaJ5U-Fk-qVw4ifb3SppTY4sS8QcSzv8mqbO3XaJbIMlPloIgeGL5gxL2JLs5NcEmM89Tr-gvAEOa3NlZRqOc8yjuuO77BKsEgcqXRpfahTZYo7w957YAnn8hhhuRkgic79W8YByLRegZRqMk2V0BYNmnl6g4XRfcdLYoZSSY-Vy9ShYuH2X4pJnd34R6g_pU8qQIsgcAZetKs8qXlXsXV7q-75Fy4Ooa0UiSxKo34mii0E_ijoCatAocUjrx0jfjqn9DGyDUpzOy6Mkrddo8bI70YhO0ih0wXdcmwzZVSEeKB1c52I_SXt3v9XgfFBtkBygRhtE-EBVVt8v1O-oppiBOF8ELpRgJrpOQsZkrBfoG1Cxe3Jha5qYFu2tP9NfvxnFi41aoD3FyDnu-qyhJRO7QhOHl2n1VF1IgWyLtUGXx0ex9NAQoj60qt2-x436b4rywqZORy6oBl5AfS7ay3yMZeEeLwFCKDpRjIW_QbpfOpKbhrYsb7E0q3n3vfX_d89aZGo6dqI70SDezdIZHfkF7CR0HpEh741QmpZL9GNKWaMcfCMyzsVi9z5fRKU3lMJ-ZLFX8woDILQQti4o1EgMRAwcoDyCPwACoZUNG8Y0fdbqmoRWaSj-lm3pOldKQ-SSe_nVCUSYk8G0fBgjihmVMu1-35xCLaujMLKWkEbZJit-qfFKfJYDxTJi0wuwInBfV9UCEq1aUPYgeqHmwm0-ypj0UY0o_Wsyf4Ni4iqDcQn7Dk7HRRg4qzeCuLYQJLBYJyWhnrj4fWzBGQW9snYtfUhJJ66GZPm8Tgtf9mVFvQYFxgtCgB1z8jm76yZaCyQHA9E8Bw-VjDEhzkeoBojLiKBqazmFjdwxEkj7IB4nXKdtmShA__TBvoYIrzu4Ky33V24bljphwHwatD2aJWT_1dUCA1S_vskcSW-fU5GigroAPjwDeOUEUQ39-Lt7aYrnZduHMUd3WW7gkUeCA47wVL1_6UKL5DzS9PlaYyQ-34a81GM8vk0qKjKEeVnT0rMZwDRABNYu5p9-Olock-P-lMMZRS9LnTbEN5WkS1uWu5aaKS1Hv_hjOoopEObn0CjU6Z-GeqIbF8H8R8MDeawH8kgNDLUBNdfssEW_jCmWOME5dSMVR4dzqn_TJQfI5zFDdwhMbbdrJ2sY9wZsulQBDlPB0CA2r2gg9dP0YjAaOz6qFBXwE8Nzry49TMipofaBfL-mrM8-8jHS9ja3oxxcGtjhiym6Sy-V5-tTrR7GEUvIHsv3DWXdOyh5vZJZZu-AImzotcjOBzWmnP7EL4GabZ2tLRUbxT84Tu_Iu13zR_Slhu9GZPH9rjT-FYogC7D07UivC6ETeIVlzp3zSkqj0vfcSSGrmwvrJ7fizEo2rNPR94tmDbcLy_s9x3nbufE4FjaJalJ0eUbUNs57QIrUU26erl5RVsvcYSq8o5-44W9KRIfUI9etDIP6WN2p1fravsenEOOz0a5fR3nfQafONgDnblhuzZMlTf-W0hK-RRnm663gjzE06s7TOGy3eGLrZSa-O1m3aSWzfw3gb6g55zZHJKBIiyuHvltLTYCcOVaUjGk4TtUyB047ygGOHTrgbOkWs7oagp2rlK3_QBdcvw2C2izesIknxTNZKhNFiQ1H3LuWPqfEA=",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          264
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "3f6a62306c90f8502f89a95e69cb2d8836fd35f191183d772bab5a3144f1e704"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 286,
+            "prompt_tokens": 7367,
+            "total_tokens": 7653,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 27,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 790,
+              "cached_tokens": 6574,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 790,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 790,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00030779,
+        "timestamp": 1797108350.232456
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\nTrue {'prompts': {'listChanged': True}, 'resources': {'subscribe': True, 'listChanged': True}, 'tools': {'listChanged': True}}\nFalse {'prompts': {'listChanged': False}, 'resources': {'subscribe': False, 'listChanged': False}, 'tools': {'listChanged': False}}\n</output>",
+      "extra": {
+        "raw_output": "True {'prompts': {'listChanged': True}, 'resources': {'subscribe': True, 'listChanged': True}, 'tools': {'listChanged': True}}\nFalse {'prompts': {'listChanged': False}, 'resources': {'subscribe': False, 'listChanged': False}, 'tools': {'listChanged': False}}\n",
+        "returncode": 0,
+        "timestamp": 1797108352.315352,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_HObWsKX66rZGFHGCvsiUd6wu",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The runtime check passed: the default still registers the listen handler and advertises support, while `enable_subscriptions=False` omits the handler and reports all relevant flags as false. I\u2019ll now create the required patch containing only the modified source file.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && git diff -- src/mcp/server/mcpserver/server.py > patch.txt\"}",
+            "name": "bash"
+          },
+          "id": "call_9kGB2x1AuAv7Sx7090sZLKzo",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_073524ebf41d8dd7006b1db28101b887d2827e9b1f4e4889f2",
+          "encrypted_content": "gAAAAABrHbKCoCulVOdz1JkXlMnoHw2Mcphxo12LWj7V_u3cOMaRo6RXjPbe05stoY68634FNnK7NDkCkzkrN1l_D_Qs5BHgxxE3DXHgSjZmwV6Lup3m3949mtCPpNVvzgae8eqzkf_8Gc_SiDtCALTN3EtF7wT0KGYcV3mZSTdLLSfIlRDXwIPbfukFEdXMAhl2SD6w_f-koq9FegGXT-KMnaKPxKc-_gVoU6A7qSS6eqWAv14-5TTy09fdLDXKjvbKGty9SQZ0Uwe5GIClBpRlSu8W8-CfrM0I8kQka6dLVDr6QO657y_JBsIvF-cmNFz8kZV6pOHxsd0c5wp7x3TWb1yPqMB-hjBkZgqonXXzgsyW4bt18-bFGiPqxRnV__58Khr3ivyDPcew5xR-bRd2PozglRTW7c6_SHtGAMdkW-jZ5HUqd4Z7HzneiZ-EKj8N87_3C8u3QQuz1kRWhXqxfHqHRy7cRTKx2-bPk1w0igpJf3h9ucAh2p4CAYKfB5p-HlEoHjlztgP4q5Fkw3_nCDLXPSaVR1bvelKbXJMSmHHx340XhR09eSxbmTkufeogXqWCZM9lCdTrGbyr-au8uJuutI8yVIgwLWxN8aXwnkh_RsEd2QRCiS9YHW8MeCMyHNhHmxO2XT9z_3xpix-zg2hMmbSC3ONXduj2ZbD_iK3pDWAOi7dXDJplRh9_qkcgJ6HsG3XWMl9bPPCdl70m5jMntsJtGuU_qeizVRN38m3-DTXEtZstmEoj28AwJ8FKaerSYhnSz3DZZMC0FiFtDWl61EjLek7VOXGI-tbXgg4XVY4-bDJr-tPZEA3Lpueu5JJVBZzO9IkrMhUU7XHegVyCdD1Mh77DKWAAGNmQOMvhi2lbE9BWKbq1ujlctB1GARdoFjnfrgZ7mE1RvSF6_7zZ0Fr7wTr-xaLoibwDDY83efqDMXHbExWZMywinIj3EzT5f3hQxS0AZ7l92QNbAz4Kxbw0Im-Qlk9xE_6-9P7ZGMSxgBGEBjQYZcTGLk-AfFBBYEON09jD7erNpwgmksXA8qGbfJCAwM0llXZGy5lMH2feZCKvF_C_66xtCoCzSl6-kAl_piqadnK_Fwx0QdqoJGgG5ZWFU-xCGxjRAWf_p8PdSLH-9Rz-JHmnRHg31I3OQmLHb08I-nCzDT4mDuTZRpCwQSnuumunhZCKTvTtP211_lAlshbcKg3ntvF7NoM4MQs4q5kZwPV5Hy_7FFsKiCE-pNXUXXnfyLzONMSNYTk-CvWsIpsnYeQ7X_7LplGc8fYCdnE7YZBCxYoBphK33v3gDuKrwnccQYpWRDox7WJPJjbDxQJo9SwCvP33aPfiKdQ5qnSr80Klnkb7tIdc-YGYApNDZ66kqqStKJ2t2viLIjZpu8WZa-CdZ-xATZpwUsGpL_BN_VYgjqr9aKIo-HoWEMqjcQKvHlJQBs4XjuC0eewiW5vr6AKfX-Qv2SdZnkUKHWmwazLrX8NqUopbLzApatFdbteazJGdmR76Lj1i7v9JW1tYqwNX_-NeZgyS8S7xnhEalsGmjqPgFBTcis8ygg94sZr809XooNXLn24SBv0XZC0XhviApo-3-H9oaCklR_ulgevm-xgklkKhSvrcdh23F7swFoBLjXmLrnzFFwI0fk68KkRTJVk315vR1QTo_OaM21Y16XSmqdftLbmFJUbEj2hejzNjuHx07M50Q_cbmrzykgP9YCbyG3w4PD31U5rO8nWaGhXhK5TwtxRs89PUXaup1F-ekSlItBEEm52v7LFvR5PwdAoz-E45eEjyqT7DI7sUwY11RsRBwwtZE5BrWFCS30w2-NToOb7fWwFveaTEGFZziIqWSTCmFOnvHcqlqLZ2c0ZtiQ3khfubWEXRtVhbyXHITzCBX-04tl-HL61DDAFMdMBb67Fsaiw63vYcQuOAGrGKhUi3V213FwH47qOriGiXcHJwtJaWZsDAIbiwx24DiaAygDhzMMUrhSo7ESqIio5JQoAETRQW7dH7bukloBwFkC6gve8kqFnCggtKUpB_0PVzmzE2NzwSV4WUw2RrE3lyM8U084wk_MI6LtNCVZGGTKEbV1xd810fR-_RYTKER19XPxoi08uvgsw3uDZlVSkC1zzUluy15BOLXNeFtw9dlj3vdGM0f8fkZTn0ttFOyipHWl1sFiR9FHoZeCzI7zYE2-wmQFjnzDOS69Ckevq4nqCybZkiMQ-j45hMmMU7zH3wJH5kjs5yfs1X1yZikzCcgGTh-4PdMZJoV5QAZWNkyYUgT5RdZ8NtiPW9BpPIA9UdFfVLwH9qNx83Nf6PMOxYKq2Dn6yuk1ymIXL17rCS0gI0XP1ROFi6NNl3eVCllbWEtcNRhbOVgaZtBPmYfOLms8Y2Z9ZaSv7t4T-G4ozOhF6raIxQs3wT_1wNP3XaSMHwaV-1PfoUExjMheRlIidr6x_dqmWINTMscmN-rJeMKwUuloa18FY4peELSfyapthzpPbMkW12xwzmfe0OG5koxDIp70qcFheax-v6sGvJErxJdk-4inOB1B3QP-5HD_qhqigDlEYS2vf-3qk4ik3vY62dV-C6UsQq8yNT5g7NNfI_aHJrzODHI1MviDHRZtEy4UCyyCXg2545m2YcFasvctw6-Ao0RBQ5wL7yHBOS4V_Fh4wwYdKoQk1KNrBcTs0NiFDGGWSFzrauwFF2NbYHtI5WAq_QA7AcVlLwttvgFG2-1m9I9ARJisMv76I2uw6NoFx-7xt-8IgEQUGadoAWDGfLEqw7y2FzAo_SArTF7PAoLi3Vfe-0RdzmuMXVhVApm_pxaVt2p-ZF1LfKvlCjJ4GBMUc1HdX5MaavBFm5REzRffsmIKL5VLs_zURL4qBv_R7lNCJVLz_UvmEzjYvM7YmrYAK7E6EQMdXPWtkXzv-IbEe79uhx0PAmmHctajei1vSazgiXtAUeYQDbCBfdNJrF7O5fKG51HyrEMPXNEhaTIyYHhdPbeVi4dnnvPNxmGHsL_Fr2XWAQo3Jw9bHQ1s46WLdGN6ldgAOL1ybUpy0rot_Pt4iHlqws4AkVzolnHZ6b10CTfkOlis6JIi13ZcVUfr4GrDfk-luHyRCOZ2MTJKMQmYmv5UZqoOOL9QmeiYCvXLB8T7G0FRPo7RJGydX8w2qVOvDRuOHt8xHfpm-qdQSjP5BhBJHxnmFgaiRlKF-igxRAas2s1fM5UFcV_icAktsPGU5H64wVzuW3uF6m_bsCH0FlScLBWjfif4UaysPghRYMxk3xQZkpYJvqBSd5z8sOysGyrlriqu8ELwdfM_xElkwIqM3rtTGx9bIrTBM5lJb6KiMId33npA6L6ZECH-eEtakEe72QdBW9RGHtvLWbCLPXizN19VxjEaN-Ww96KLITc3ULm9u7inkCW0aXzcu-xrlJplx028fNjxWHratZ1HkQw1v3FUsUsrNEkc1OtArHqq_kIKE8WIqopxyurzO_RcRqwdzGVbMPv0-aB_j6iJ3Q5w7JLRI4AvU_qvPpPTD9v8fQPW02yDezEN_yy8x3zFjU_dEY3VDiEwaf5pnJ0rrzz0ezfrxnTnhv864kBgfs9Lc8BnykoqcYAAzIXLwYlyh_pA1jPK2Ji3Db24TMe5ymGih21lRllyFx_on_X0Vv48e0VZARjBEFgMNNlbeVi9yKJ5_g2Xws_N2TptpcVCAa7IrdhRjjPJLMCyH7h8nqXhwSuoMdeqa1RqavGnn-pEep9etq34uZCSo8LZEvpis=",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                280
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "ef49a0ea3f3941478b3a0b42f5f69322d0b2b4c8b70ed4ab29d6ff35d44ff36f"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && git diff -- src/mcp/server/mcpserver/server.py > patch.txt",
+            "tool_call_id": "call_9kGB2x1AuAv7Sx7090sZLKzo"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db28061a887d2aac5c30aa7ae4f64",
+          "created": 1797108352,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The runtime check passed: the default still registers the listen handler and advertises support, while `enable_subscriptions=False` omits the handler and reports all relevant flags as false. I\u2019ll now create the required patch containing only the modified source file.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && git diff -- src/mcp/server/mcpserver/server.py > patch.txt\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_9kGB2x1AuAv7Sx7090sZLKzo",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_073524ebf41d8dd7006b1db28101b887d2827e9b1f4e4889f2",
+                    "encrypted_content": "gAAAAABrHbKCoCulVOdz1JkXlMnoHw2Mcphxo12LWj7V_u3cOMaRo6RXjPbe05stoY68634FNnK7NDkCkzkrN1l_D_Qs5BHgxxE3DXHgSjZmwV6Lup3m3949mtCPpNVvzgae8eqzkf_8Gc_SiDtCALTN3EtF7wT0KGYcV3mZSTdLLSfIlRDXwIPbfukFEdXMAhl2SD6w_f-koq9FegGXT-KMnaKPxKc-_gVoU6A7qSS6eqWAv14-5TTy09fdLDXKjvbKGty9SQZ0Uwe5GIClBpRlSu8W8-CfrM0I8kQka6dLVDr6QO657y_JBsIvF-cmNFz8kZV6pOHxsd0c5wp7x3TWb1yPqMB-hjBkZgqonXXzgsyW4bt18-bFGiPqxRnV__58Khr3ivyDPcew5xR-bRd2PozglRTW7c6_SHtGAMdkW-jZ5HUqd4Z7HzneiZ-EKj8N87_3C8u3QQuz1kRWhXqxfHqHRy7cRTKx2-bPk1w0igpJf3h9ucAh2p4CAYKfB5p-HlEoHjlztgP4q5Fkw3_nCDLXPSaVR1bvelKbXJMSmHHx340XhR09eSxbmTkufeogXqWCZM9lCdTrGbyr-au8uJuutI8yVIgwLWxN8aXwnkh_RsEd2QRCiS9YHW8MeCMyHNhHmxO2XT9z_3xpix-zg2hMmbSC3ONXduj2ZbD_iK3pDWAOi7dXDJplRh9_qkcgJ6HsG3XWMl9bPPCdl70m5jMntsJtGuU_qeizVRN38m3-DTXEtZstmEoj28AwJ8FKaerSYhnSz3DZZMC0FiFtDWl61EjLek7VOXGI-tbXgg4XVY4-bDJr-tPZEA3Lpueu5JJVBZzO9IkrMhUU7XHegVyCdD1Mh77DKWAAGNmQOMvhi2lbE9BWKbq1ujlctB1GARdoFjnfrgZ7mE1RvSF6_7zZ0Fr7wTr-xaLoibwDDY83efqDMXHbExWZMywinIj3EzT5f3hQxS0AZ7l92QNbAz4Kxbw0Im-Qlk9xE_6-9P7ZGMSxgBGEBjQYZcTGLk-AfFBBYEON09jD7erNpwgmksXA8qGbfJCAwM0llXZGy5lMH2feZCKvF_C_66xtCoCzSl6-kAl_piqadnK_Fwx0QdqoJGgG5ZWFU-xCGxjRAWf_p8PdSLH-9Rz-JHmnRHg31I3OQmLHb08I-nCzDT4mDuTZRpCwQSnuumunhZCKTvTtP211_lAlshbcKg3ntvF7NoM4MQs4q5kZwPV5Hy_7FFsKiCE-pNXUXXnfyLzONMSNYTk-CvWsIpsnYeQ7X_7LplGc8fYCdnE7YZBCxYoBphK33v3gDuKrwnccQYpWRDox7WJPJjbDxQJo9SwCvP33aPfiKdQ5qnSr80Klnkb7tIdc-YGYApNDZ66kqqStKJ2t2viLIjZpu8WZa-CdZ-xATZpwUsGpL_BN_VYgjqr9aKIo-HoWEMqjcQKvHlJQBs4XjuC0eewiW5vr6AKfX-Qv2SdZnkUKHWmwazLrX8NqUopbLzApatFdbteazJGdmR76Lj1i7v9JW1tYqwNX_-NeZgyS8S7xnhEalsGmjqPgFBTcis8ygg94sZr809XooNXLn24SBv0XZC0XhviApo-3-H9oaCklR_ulgevm-xgklkKhSvrcdh23F7swFoBLjXmLrnzFFwI0fk68KkRTJVk315vR1QTo_OaM21Y16XSmqdftLbmFJUbEj2hejzNjuHx07M50Q_cbmrzykgP9YCbyG3w4PD31U5rO8nWaGhXhK5TwtxRs89PUXaup1F-ekSlItBEEm52v7LFvR5PwdAoz-E45eEjyqT7DI7sUwY11RsRBwwtZE5BrWFCS30w2-NToOb7fWwFveaTEGFZziIqWSTCmFOnvHcqlqLZ2c0ZtiQ3khfubWEXRtVhbyXHITzCBX-04tl-HL61DDAFMdMBb67Fsaiw63vYcQuOAGrGKhUi3V213FwH47qOriGiXcHJwtJaWZsDAIbiwx24DiaAygDhzMMUrhSo7ESqIio5JQoAETRQW7dH7bukloBwFkC6gve8kqFnCggtKUpB_0PVzmzE2NzwSV4WUw2RrE3lyM8U084wk_MI6LtNCVZGGTKEbV1xd810fR-_RYTKER19XPxoi08uvgsw3uDZlVSkC1zzUluy15BOLXNeFtw9dlj3vdGM0f8fkZTn0ttFOyipHWl1sFiR9FHoZeCzI7zYE2-wmQFjnzDOS69Ckevq4nqCybZkiMQ-j45hMmMU7zH3wJH5kjs5yfs1X1yZikzCcgGTh-4PdMZJoV5QAZWNkyYUgT5RdZ8NtiPW9BpPIA9UdFfVLwH9qNx83Nf6PMOxYKq2Dn6yuk1ymIXL17rCS0gI0XP1ROFi6NNl3eVCllbWEtcNRhbOVgaZtBPmYfOLms8Y2Z9ZaSv7t4T-G4ozOhF6raIxQs3wT_1wNP3XaSMHwaV-1PfoUExjMheRlIidr6x_dqmWINTMscmN-rJeMKwUuloa18FY4peELSfyapthzpPbMkW12xwzmfe0OG5koxDIp70qcFheax-v6sGvJErxJdk-4inOB1B3QP-5HD_qhqigDlEYS2vf-3qk4ik3vY62dV-C6UsQq8yNT5g7NNfI_aHJrzODHI1MviDHRZtEy4UCyyCXg2545m2YcFasvctw6-Ao0RBQ5wL7yHBOS4V_Fh4wwYdKoQk1KNrBcTs0NiFDGGWSFzrauwFF2NbYHtI5WAq_QA7AcVlLwttvgFG2-1m9I9ARJisMv76I2uw6NoFx-7xt-8IgEQUGadoAWDGfLEqw7y2FzAo_SArTF7PAoLi3Vfe-0RdzmuMXVhVApm_pxaVt2p-ZF1LfKvlCjJ4GBMUc1HdX5MaavBFm5REzRffsmIKL5VLs_zURL4qBv_R7lNCJVLz_UvmEzjYvM7YmrYAK7E6EQMdXPWtkXzv-IbEe79uhx0PAmmHctajei1vSazgiXtAUeYQDbCBfdNJrF7O5fKG51HyrEMPXNEhaTIyYHhdPbeVi4dnnvPNxmGHsL_Fr2XWAQo3Jw9bHQ1s46WLdGN6ldgAOL1ybUpy0rot_Pt4iHlqws4AkVzolnHZ6b10CTfkOlis6JIi13ZcVUfr4GrDfk-luHyRCOZ2MTJKMQmYmv5UZqoOOL9QmeiYCvXLB8T7G0FRPo7RJGydX8w2qVOvDRuOHt8xHfpm-qdQSjP5BhBJHxnmFgaiRlKF-igxRAas2s1fM5UFcV_icAktsPGU5H64wVzuW3uF6m_bsCH0FlScLBWjfif4UaysPghRYMxk3xQZkpYJvqBSd5z8sOysGyrlriqu8ELwdfM_xElkwIqM3rtTGx9bIrTBM5lJb6KiMId33npA6L6ZECH-eEtakEe72QdBW9RGHtvLWbCLPXizN19VxjEaN-Ww96KLITc3ULm9u7inkCW0aXzcu-xrlJplx028fNjxWHratZ1HkQw1v3FUsUsrNEkc1OtArHqq_kIKE8WIqopxyurzO_RcRqwdzGVbMPv0-aB_j6iJ3Q5w7JLRI4AvU_qvPpPTD9v8fQPW02yDezEN_yy8x3zFjU_dEY3VDiEwaf5pnJ0rrzz0ezfrxnTnhv864kBgfs9Lc8BnykoqcYAAzIXLwYlyh_pA1jPK2Ji3Db24TMe5ymGih21lRllyFx_on_X0Vv48e0VZARjBEFgMNNlbeVi9yKJ5_g2Xws_N2TptpcVCAa7IrdhRjjPJLMCyH7h8nqXhwSuoMdeqa1RqavGnn-pEep9etq34uZCSo8LZEvpis=",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          280
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "ef49a0ea3f3941478b3a0b42f5f69322d0b2b4c8b70ed4ab29d6ff35d44ff36f"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 116,
+            "prompt_tokens": 7747,
+            "total_tokens": 7863,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 15,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 380,
+              "cached_tokens": 7364,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 380,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 380,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00017944,
+        "timestamp": 1797108354.335093
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\n</output>",
+      "extra": {
+        "raw_output": "",
+        "returncode": 0,
+        "timestamp": 1797108354.495921,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_9kGB2x1AuAv7Sx7090sZLKzo",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The patch file has been created. I\u2019ll inspect it now to ensure it contains only the intended source change and has the expected Git diff headers.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && cat patch.txt\"}",
+            "name": "bash"
+          },
+          "id": "call_86NfbYqBUoT79qvGEKq7i2fq",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "message",
+              "parts": [
+                158
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "97ebad1ecd4dd58bd332f7531ca95001d336f5839ccb873ac5a32decb4bc4d86"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && cat patch.txt",
+            "tool_call_id": "call_86NfbYqBUoT79qvGEKq7i2fq"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db28291d087d2b9bde33085cb43ef",
+          "created": 1797108354,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The patch file has been created. I\u2019ll inspect it now to ensure it contains only the intended source change and has the expected Git diff headers.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && cat patch.txt\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_86NfbYqBUoT79qvGEKq7i2fq",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "message",
+                        "parts": [
+                          158
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "97ebad1ecd4dd58bd332f7531ca95001d336f5839ccb873ac5a32decb4bc4d86"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 66,
+            "prompt_tokens": 7889,
+            "total_tokens": 7955,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 0,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 142,
+              "cached_tokens": 7744,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 142,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 142,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00012848999999999998,
+        "timestamp": 1797108356.220681
+      }
+    },
+    {
+      "content": "<returncode>0</returncode>\n<output>\ndiff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n</output>",
+      "extra": {
+        "raw_output": "diff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n",
+        "returncode": 0,
+        "timestamp": 1797108356.348504,
+        "exception_info": ""
+      },
+      "tool_call_id": "call_86NfbYqBUoT79qvGEKq7i2fq",
+      "role": "tool"
+    },
+    {
+      "content": "**THOUGHT:** The inspected patch contains only the constructor option and conditional registration in `MCPServer`. I\u2019ll submit it using the required command.",
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "index": 0,
+          "function": {
+            "arguments": "{\"command\":\"cd /testbed && echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\"}",
+            "name": "bash"
+          },
+          "id": "call_v30CnF2TltY2f92KpyKGDL8B",
+          "type": "function"
+        }
+      ],
+      "function_call": null,
+      "reasoning_items": [
+        {
+          "type": "reasoning",
+          "id": "rs_073524ebf41d8dd7006b1db285209887d298a30d3d2afec662",
+          "encrypted_content": "gAAAAABrHbKGtuSWV9GcKZaNoRa0h6jsiSp4oUQmmkgYsb-yAtWQ-ccx-6i-IMC3lKol1CWLwtL4XLWWaydQxf8C5U2RgI70dxAtCTBcaoFSVw9PplBH1itAhhNe52AAnZM8NSDHUe1Z4TZALY18DB5hd354JL3O7TO-I4UUDjfyv9v63k8YmU9mT9EsgYOHh4Y2Api6Mf8fHXAeQnbQWEwrUAzpM9XSXhx5P93IxhPKE2_P2hCsQkj6BOSUSZ1Xqg9CRSYX-bm6Ks9_z3Xi6uyOxhc7c2DY4QLfcYB_cKiw3oRmdz-0gadSfQZVquX6GETrDUhZhjh9juA6xG-P_Eeu15Ei7WiCFec5YeS5PTSO1-Aftn0_VpXsnB2lNZ9Rj_YNjMve5m5id8yxECuKqp2SvXiHh3etetqa3VwgZBidH5cInaRO7MVKuwdqZikKbAwRo4gwTIKiuNvb00nlmfGdGFy9UiiIYdjtgeu0Q9DSAa6_YAXf_YjhtM01LLLHBF2l4UHQv2rl0UYAbGzNKFLOxFQxDwZ9HiOvQ7Yf32rnoX3YMJ9QNHJcZELTHHdyIUqaXOryTiK4VoaF1lt7gDrMBCe3PEwfSdHV61RGsbq2cNI2tPaHwcyY_0dTDRTXm8gGYgYXXS_KzF_opw11cVmy4d_BpQGMygbavCLoACJQZeW1AhlQTi56GpbJzoPtAZP1ux0zyXJF7R_6BCIC17gl5kLSp-LQBr047Jy-k0cmRBtfX78KtfCnzcfA2RCK_GobUXHBMd7RHt3Vvk4gtND3-IFOhsmQJ9ZZFa6ia6EQwTaS3QuGoX2U0ipGzyjf-x80-OZyJxFlH67RcZz4-cuaSQZMV3xr3sGzOt_qft8gVyKUFilVbFk5pY1USciKS50m777Z1TL_c0Dk84hk8ZLsE95E9-1pQCJt44miBqY18ncd0h87Rh_3JW4t5wweIlCHsITwsgqVvMhRhUgIdKajHMC4iELOP4ZFGRBejM_4N_ztk3D23vwYDBnO2aPSevImmYUNOxyz8T2EPvd6TPv0Iv2TYG5xwtuyO5MDGzRUU4iaC50A8tUZWT0FtbxG53wSFTCRvXwpAji6s5o0z_1s33mtCV6sDw7H4mDdJj1zsh4jH4UbRUgG1iFURrA-RougjvEoR-vptoqtQV85NytZEqrfKNUuIo33ZQPasgXSV6lHWZoZXUo8aYqGeft3BOivhfmRamX9MN5UOKKgz5HYSzcPkfJh9rKNZs-9kOjdmUhscmyY3WSaP5ZK1kG6IpKiwpjQ-8wrIaE7HGgFMMR5IqLDbBs60DF1zSVYWJLNk04Zk194djAcuv_djhzid0ch2A-1WzZhczzcw8qSvHChzfFlLN6KGqZR4m1rpvFfnbFzzdt9v-JKDMv_3P6RIquxC4an_FNSj76XD3K2Z4EwjxAFnrlhQIJaeJyte9YZv0Fe2kOez7eUQPPV0QEbWb98lLspksB8-1zYPV-FslSnVZyqEVthmYQ4X7Xdu9sbREURWO_USL5pwAoWdeBdHhLVwFzAvk6s8_fymtOvC1SL29MMiRVqK2ftXyjTb8q_t5o2A2aOhnBi9cflkq_pBVk_H3SCik7EVl76xXxheCuOkNyuIIKmtdudUEDantzS_pApAoc0AU8G3EXdaQGIRocvP3Mh74luy7wViiGCbWCDn1j0Arho4t-A9zVQ2JAEzpWpjNmgaEJKpJD4071MPP-HqAqy7ghrUJNehaM3awDuod0jSc6M7eT3YRfeZllYdbU9EKu0YgIy6IEfq-fhjPM3AnwaTjcWM48xowhSmkr3KfDg6nwIGVWUeQ1xdxF846A7TLc6OdWMLIIjlNZgu8E08af4xW57zrDlTD_2wZGpy1k4JESV6jwDoVkcU0MZOE5YE-t_qjTZp_NTh3cq5VJKrBNQv3eIh_MOTx4ftWtygme1w6OxxpbVA1CNcHdWvFhiFI5xSclgR77zjpLkAHQdw9IWOqGtnE0I0kiuT5WDudc7UFIftkudVov7dp3jVy3D9kpHqF5mqg1vkrT-9R-v19DA76582oPJnBlnMN3he7GeDHckuc_cx9BHt2QrHe0bJJ-kOmeHEso-_1yA9pF2QC5z0IzScbK9ll0bAagYjXYlN4E_t8C7GegtV-HcYk4Y6mcDwq_LKINKgObbY8yF21-t9P3QDWcVYUEuZKy3kQIBqMBDLhW024r_e9MslMwI1KyrEjSwk9zX0N3gdGiSjDayxxgI6x6zzkyAXSjDSxGpSIR-48kcRK3ok4Zo-nJouVJBUYfyvv-h0TjLVh-jOR09-0XHeEiuW5ioCc7k7br7y4CDnD8i9BFEccshb9ttuKbGO7tI2pZTjk_35sjdP210v8XDkx57H1Hc6TePBv7EpA2xExW0TZ6trhNjGbSc_fYC5QubMyzYVr8y34FTdTjRrUwq3w5Ki5vCekEqo3rlbcNKcR6hqXg8Jlg-jcAfs_Zo-5jMV1xmg0QmnYsN-lC7sexu5FRH6iBdoZNgHPsFEjfREzgZnBqLkLnK8H1eTIPF-UsCDVDdnYUPtMVbnbWIQfQDf3CBGw-3WFRb-ir373-MNtgU5Bd9zHcEOYZpwZufMUA00NV6L12fG3UNWWniGUoj5xscymRlEpukE2yovuDqF4pNJ0rs7RlqOkP2NAVur3zRuld1Dh_P9PlYTM85cA7C9WF4L3jUmppJ0sh6UvEjoq55X7adgaekt6sC9z5gQL0Won1rnVAsKVvY4QnUx3BAS960W61ZTHiGyebPM_v40JeUaoY_tQyF1-3PolrOhO86HgyS1xmxFoxW2wz9ujPloIL1uvULrV58rnz49kHbSbBfI2QU7L1aQnTUuNMLtqhvc7PG6bi10dgVuH1VglufrakG8tVSfUlcxbiTGwId0iJWjmhzRxAH2FItgNG7InOiUMRRYIbSpmb1okmATA5rNiUOrYWWHNY6q0kpl4a5lKiYcukaG3yE0T-2qXr4KDg-Ohyc-SQXo4drNHEkPXAwxmWsfPtn1ZAwI7Vi0PHgOz_7J4NMCWUBtT5-iPBJKSUHkm8xrWtWsWeYIhURBG_Gv-AhdZfTyPUnIux0pbPKlCNLef-GjUmH0DmcPdNBhv0rGUTDiAbe513HGmKd0tt_e2nFSLom_xUyY0qMwhG4CM-MXCTtRDe9HtQTChZiRwEMNOfYnjMJMf4siDDdSkyiVCJvi805ob3x2tdf26RcmJGWNLrewlcIa5_6hZVFf4w-IGDtynRdkRjbIYO4VPwhemjw-U1Na5frXxgMu0V0Ap2Fe5Npmo-IUMwAk5oSSc5xLxCUwPOXNrt1HRvqReawWXaOQHmqSfS3oFKCiRgrn-lYMCC0p6K56uminQ5HjTg6NuE7lSNWMsSJ2HHOi9veoVhB_M4ZlhBLjMhjR8-A0z56UESgQWulDEUYDWVSCGM9oy07q65csdql922LUsFIfeCgnpiZnkHlWEWr2O8j4WYLNrADtDJLlh_3-HyJ5xFMNLduvY0jCj03ibf0Y2EjdG4b_GHy0Zqbo9vP57Hln18IfpQaxpLGlvd1ILhY8dLfJv34Ywgj5IpCSvW9JLpD3bPeFU7L300Ue8H5d0w0_HbJZ19l0sJdBGqWV9yIv5IUTDgSOuVkxd2TrhN860nw1B6H2mplIg-mWO0R7-qNB5MtnaGWartLpaOoVQ6uXrngzRhInL478w3UEEvfrzzhaIBwkxjrL4A4Bl1UyjCuA2eDGpFGrZuvQ3W4waXYiBzPp_9LJAupQBV5QuHsgS2ji4IBmDlxMCS2Yyl7Arc1OP1U9ffgIqWLeSlcQDywVKUruge9LGvcRsnFz1htNeEdjX6coDGxqj6q3ZPV_QouDqKlp9165jZumq-YJSCbDWRM6odiG9h9jyT6T4mu3giH7QQEqYb21kRiWz63M0qetpcpcXtOA1b1Hh24gPH-gqA=",
+          "summary": []
+        }
+      ],
+      "provider_specific_fields": {
+        "phase": "commentary",
+        "openai_responses_replay": {
+          "version": 1,
+          "items": [
+            {
+              "type": "reasoning",
+              "index": 0
+            },
+            {
+              "type": "message",
+              "parts": [
+                157
+              ],
+              "phase": "commentary"
+            },
+            {
+              "type": "function_call",
+              "index": 0
+            }
+          ],
+          "checksum": "f6c525fe90f45a1e973aa0e7017275310618a98c47ac68b025864de727d1e24c"
+        }
+      },
+      "extra": {
+        "actions": [
+          {
+            "command": "cd /testbed && echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt",
+            "tool_call_id": "call_v30CnF2TltY2f92KpyKGDL8B"
+          }
+        ],
+        "response": {
+          "id": "resp_073524ebf41d8dd7006b1db284705c87d291132369f2756f96",
+          "created": 1797108356,
+          "model": "gpt-6-luna",
+          "object": "chat.completion",
+          "choices": [
+            {
+              "finish_reason": "tool_calls",
+              "index": 0,
+              "message": {
+                "content": "**THOUGHT:** The inspected patch contains only the constructor option and conditional registration in `MCPServer`. I\u2019ll submit it using the required command.",
+                "role": "assistant",
+                "tool_calls": [
+                  {
+                    "index": 0,
+                    "function": {
+                      "arguments": "{\"command\":\"cd /testbed && echo COMPLETE_TASK_AND_SUBMIT_FINAL_OUTPUT && cat patch.txt\"}",
+                      "name": "bash"
+                    },
+                    "id": "call_v30CnF2TltY2f92KpyKGDL8B",
+                    "type": "function"
+                  }
+                ],
+                "function_call": null,
+                "reasoning_items": [
+                  {
+                    "type": "reasoning",
+                    "id": "rs_073524ebf41d8dd7006b1db285209887d298a30d3d2afec662",
+                    "encrypted_content": "gAAAAABrHbKGtuSWV9GcKZaNoRa0h6jsiSp4oUQmmkgYsb-yAtWQ-ccx-6i-IMC3lKol1CWLwtL4XLWWaydQxf8C5U2RgI70dxAtCTBcaoFSVw9PplBH1itAhhNe52AAnZM8NSDHUe1Z4TZALY18DB5hd354JL3O7TO-I4UUDjfyv9v63k8YmU9mT9EsgYOHh4Y2Api6Mf8fHXAeQnbQWEwrUAzpM9XSXhx5P93IxhPKE2_P2hCsQkj6BOSUSZ1Xqg9CRSYX-bm6Ks9_z3Xi6uyOxhc7c2DY4QLfcYB_cKiw3oRmdz-0gadSfQZVquX6GETrDUhZhjh9juA6xG-P_Eeu15Ei7WiCFec5YeS5PTSO1-Aftn0_VpXsnB2lNZ9Rj_YNjMve5m5id8yxECuKqp2SvXiHh3etetqa3VwgZBidH5cInaRO7MVKuwdqZikKbAwRo4gwTIKiuNvb00nlmfGdGFy9UiiIYdjtgeu0Q9DSAa6_YAXf_YjhtM01LLLHBF2l4UHQv2rl0UYAbGzNKFLOxFQxDwZ9HiOvQ7Yf32rnoX3YMJ9QNHJcZELTHHdyIUqaXOryTiK4VoaF1lt7gDrMBCe3PEwfSdHV61RGsbq2cNI2tPaHwcyY_0dTDRTXm8gGYgYXXS_KzF_opw11cVmy4d_BpQGMygbavCLoACJQZeW1AhlQTi56GpbJzoPtAZP1ux0zyXJF7R_6BCIC17gl5kLSp-LQBr047Jy-k0cmRBtfX78KtfCnzcfA2RCK_GobUXHBMd7RHt3Vvk4gtND3-IFOhsmQJ9ZZFa6ia6EQwTaS3QuGoX2U0ipGzyjf-x80-OZyJxFlH67RcZz4-cuaSQZMV3xr3sGzOt_qft8gVyKUFilVbFk5pY1USciKS50m777Z1TL_c0Dk84hk8ZLsE95E9-1pQCJt44miBqY18ncd0h87Rh_3JW4t5wweIlCHsITwsgqVvMhRhUgIdKajHMC4iELOP4ZFGRBejM_4N_ztk3D23vwYDBnO2aPSevImmYUNOxyz8T2EPvd6TPv0Iv2TYG5xwtuyO5MDGzRUU4iaC50A8tUZWT0FtbxG53wSFTCRvXwpAji6s5o0z_1s33mtCV6sDw7H4mDdJj1zsh4jH4UbRUgG1iFURrA-RougjvEoR-vptoqtQV85NytZEqrfKNUuIo33ZQPasgXSV6lHWZoZXUo8aYqGeft3BOivhfmRamX9MN5UOKKgz5HYSzcPkfJh9rKNZs-9kOjdmUhscmyY3WSaP5ZK1kG6IpKiwpjQ-8wrIaE7HGgFMMR5IqLDbBs60DF1zSVYWJLNk04Zk194djAcuv_djhzid0ch2A-1WzZhczzcw8qSvHChzfFlLN6KGqZR4m1rpvFfnbFzzdt9v-JKDMv_3P6RIquxC4an_FNSj76XD3K2Z4EwjxAFnrlhQIJaeJyte9YZv0Fe2kOez7eUQPPV0QEbWb98lLspksB8-1zYPV-FslSnVZyqEVthmYQ4X7Xdu9sbREURWO_USL5pwAoWdeBdHhLVwFzAvk6s8_fymtOvC1SL29MMiRVqK2ftXyjTb8q_t5o2A2aOhnBi9cflkq_pBVk_H3SCik7EVl76xXxheCuOkNyuIIKmtdudUEDantzS_pApAoc0AU8G3EXdaQGIRocvP3Mh74luy7wViiGCbWCDn1j0Arho4t-A9zVQ2JAEzpWpjNmgaEJKpJD4071MPP-HqAqy7ghrUJNehaM3awDuod0jSc6M7eT3YRfeZllYdbU9EKu0YgIy6IEfq-fhjPM3AnwaTjcWM48xowhSmkr3KfDg6nwIGVWUeQ1xdxF846A7TLc6OdWMLIIjlNZgu8E08af4xW57zrDlTD_2wZGpy1k4JESV6jwDoVkcU0MZOE5YE-t_qjTZp_NTh3cq5VJKrBNQv3eIh_MOTx4ftWtygme1w6OxxpbVA1CNcHdWvFhiFI5xSclgR77zjpLkAHQdw9IWOqGtnE0I0kiuT5WDudc7UFIftkudVov7dp3jVy3D9kpHqF5mqg1vkrT-9R-v19DA76582oPJnBlnMN3he7GeDHckuc_cx9BHt2QrHe0bJJ-kOmeHEso-_1yA9pF2QC5z0IzScbK9ll0bAagYjXYlN4E_t8C7GegtV-HcYk4Y6mcDwq_LKINKgObbY8yF21-t9P3QDWcVYUEuZKy3kQIBqMBDLhW024r_e9MslMwI1KyrEjSwk9zX0N3gdGiSjDayxxgI6x6zzkyAXSjDSxGpSIR-48kcRK3ok4Zo-nJouVJBUYfyvv-h0TjLVh-jOR09-0XHeEiuW5ioCc7k7br7y4CDnD8i9BFEccshb9ttuKbGO7tI2pZTjk_35sjdP210v8XDkx57H1Hc6TePBv7EpA2xExW0TZ6trhNjGbSc_fYC5QubMyzYVr8y34FTdTjRrUwq3w5Ki5vCekEqo3rlbcNKcR6hqXg8Jlg-jcAfs_Zo-5jMV1xmg0QmnYsN-lC7sexu5FRH6iBdoZNgHPsFEjfREzgZnBqLkLnK8H1eTIPF-UsCDVDdnYUPtMVbnbWIQfQDf3CBGw-3WFRb-ir373-MNtgU5Bd9zHcEOYZpwZufMUA00NV6L12fG3UNWWniGUoj5xscymRlEpukE2yovuDqF4pNJ0rs7RlqOkP2NAVur3zRuld1Dh_P9PlYTM85cA7C9WF4L3jUmppJ0sh6UvEjoq55X7adgaekt6sC9z5gQL0Won1rnVAsKVvY4QnUx3BAS960W61ZTHiGyebPM_v40JeUaoY_tQyF1-3PolrOhO86HgyS1xmxFoxW2wz9ujPloIL1uvULrV58rnz49kHbSbBfI2QU7L1aQnTUuNMLtqhvc7PG6bi10dgVuH1VglufrakG8tVSfUlcxbiTGwId0iJWjmhzRxAH2FItgNG7InOiUMRRYIbSpmb1okmATA5rNiUOrYWWHNY6q0kpl4a5lKiYcukaG3yE0T-2qXr4KDg-Ohyc-SQXo4drNHEkPXAwxmWsfPtn1ZAwI7Vi0PHgOz_7J4NMCWUBtT5-iPBJKSUHkm8xrWtWsWeYIhURBG_Gv-AhdZfTyPUnIux0pbPKlCNLef-GjUmH0DmcPdNBhv0rGUTDiAbe513HGmKd0tt_e2nFSLom_xUyY0qMwhG4CM-MXCTtRDe9HtQTChZiRwEMNOfYnjMJMf4siDDdSkyiVCJvi805ob3x2tdf26RcmJGWNLrewlcIa5_6hZVFf4w-IGDtynRdkRjbIYO4VPwhemjw-U1Na5frXxgMu0V0Ap2Fe5Npmo-IUMwAk5oSSc5xLxCUwPOXNrt1HRvqReawWXaOQHmqSfS3oFKCiRgrn-lYMCC0p6K56uminQ5HjTg6NuE7lSNWMsSJ2HHOi9veoVhB_M4ZlhBLjMhjR8-A0z56UESgQWulDEUYDWVSCGM9oy07q65csdql922LUsFIfeCgnpiZnkHlWEWr2O8j4WYLNrADtDJLlh_3-HyJ5xFMNLduvY0jCj03ibf0Y2EjdG4b_GHy0Zqbo9vP57Hln18IfpQaxpLGlvd1ILhY8dLfJv34Ywgj5IpCSvW9JLpD3bPeFU7L300Ue8H5d0w0_HbJZ19l0sJdBGqWV9yIv5IUTDgSOuVkxd2TrhN860nw1B6H2mplIg-mWO0R7-qNB5MtnaGWartLpaOoVQ6uXrngzRhInL478w3UEEvfrzzhaIBwkxjrL4A4Bl1UyjCuA2eDGpFGrZuvQ3W4waXYiBzPp_9LJAupQBV5QuHsgS2ji4IBmDlxMCS2Yyl7Arc1OP1U9ffgIqWLeSlcQDywVKUruge9LGvcRsnFz1htNeEdjX6coDGxqj6q3ZPV_QouDqKlp9165jZumq-YJSCbDWRM6odiG9h9jyT6T4mu3giH7QQEqYb21kRiWz63M0qetpcpcXtOA1b1Hh24gPH-gqA=",
+                    "summary": []
+                  }
+                ],
+                "provider_specific_fields": {
+                  "phase": "commentary",
+                  "openai_responses_replay": {
+                    "version": 1,
+                    "items": [
+                      {
+                        "type": "reasoning",
+                        "index": 0
+                      },
+                      {
+                        "type": "message",
+                        "parts": [
+                          157
+                        ],
+                        "phase": "commentary"
+                      },
+                      {
+                        "type": "function_call",
+                        "index": 0
+                      }
+                    ],
+                    "checksum": "f6c525fe90f45a1e973aa0e7017275310618a98c47ac68b025864de727d1e24c"
+                  }
+                }
+              }
+            }
+          ],
+          "usage": {
+            "completion_tokens": 83,
+            "prompt_tokens": 8313,
+            "total_tokens": 8396,
+            "completion_tokens_details": {
+              "audio_tokens": null,
+              "reasoning_tokens": 9,
+              "text_tokens": null,
+              "image_tokens": null
+            },
+            "prompt_tokens_details": {
+              "audio_tokens": null,
+              "cache_write_tokens": 424,
+              "cached_tokens": 7886,
+              "image_tokens": null,
+              "text_tokens": null,
+              "video_tokens": null,
+              "initial_prompt_tokens": null,
+              "cache_creation_tokens": 424,
+              "cache_creation_token_details": {
+                "ephemeral_5m_input_tokens": null,
+                "ephemeral_30m_input_tokens": 424,
+                "ephemeral_1h_input_tokens": null,
+                "ephemeral_12h_input_tokens": 0
+              }
+            }
+          },
+          "billing": {
+            "payer": "developer"
+          },
+          "frequency_penalty": 0.0,
+          "presence_penalty": 0.0,
+          "service_tier": "default"
+        },
+        "cost": 0.00017366,
+        "timestamp": 1797108358.221856
+      }
+    },
+    {
+      "role": "exit",
+      "content": "diff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n",
+      "extra": {
+        "exit_status": "Submitted",
+        "submission": "diff --git a/src/mcp/server/mcpserver/server.py b/src/mcp/server/mcpserver/server.py\nindex fbd2c26..93dc6b2 100644\n--- a/src/mcp/server/mcpserver/server.py\n+++ b/src/mcp/server/mcpserver/server.py\n@@ -182,6 +182,7 @@ class MCPServer(Generic[LifespanResultT]):\n         request_state_security: RequestStateSecurity | None = None,\n         cache_hints: Mapping[CacheableMethod, CacheHint] | None = None,\n         subscriptions: SubscriptionBus | None = None,\n+        enable_subscriptions: bool = True,\n         middleware: Sequence[ServerMiddleware[Any]] | None = None,\n     ):\n         self._resource_security = resource_security\n@@ -222,7 +223,7 @@ class MCPServer(Generic[LifespanResultT]):\n             on_list_resource_templates=self._handle_list_resource_templates,\n             on_list_prompts=self._handle_list_prompts,\n             on_get_prompt=self._handle_get_prompt,\n-            on_subscriptions_listen=ListenHandler(self._subscriptions),\n+            on_subscriptions_listen=(ListenHandler(self._subscriptions) if enable_subscriptions else None),\n             # TODO(Marcelo): It seems there's a type mismatch between the lifespan type from an MCPServer and Server.\n             # We need to create a Lifespan type that is a generic on the server type, like Starlette does.\n             lifespan=(lifespan_wrapper(self, self.settings.lifespan) if self.settings.lifespan else default_lifespan),  # type: ignore\n"
+      }
+    }
+  ],
+  "trajectory_format": "mini-swe-agent-1.1",
+  "instance_id": "modelcontextprotocol__python-sdk-3626"
+}
