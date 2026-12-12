@@ -1,0 +1,131 @@
+\section{Results Discussion}
+\label{sec:results}
+
+\subsection{The benchmark}
+\begin{table}[t]
+\centering\small
+\caption{Valid tasks per repository: median (range) of non-test source files and changed lines in the gold patch, tests
+found by our validation, and issue length in words. \pending{First batch only: regenerate with \texttt{benchmark\_stats.py}.}}
+\label{tab:bench}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Repository & Tasks & Files & Lines & F2P & P2P & Issue words \\
+\midrule
+psf/black        & 7 & 2 (2--3) & 69 (51--135)  & 2  & 232 & 238 \\
+PrefectHQ/fastmcp & 5 & 4 (2--7) & 73 (57--163) & 15 & 90  & 308 \\
+celery/celery    & 5 & 2 (2--4) & 95 (20--121)  & 8  & 78  & 133 \\
+scrapy/scrapy    & 4 & 3 (2--7) & 51 (33--78)   & 7  & 45  & 34 \\
+modelcontextprotocol/python-sdk & 4 & 4 (3--9) & 116 (25--903) & 13 & 24 & 329 \\
+\midrule
+All & 25 & 3 (2--9) & 73 (20--903) & 8 & 78 & 267 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Building the environments was less of an obstacle than we expected. In the first batch 25 of 27 candidates were valid, the other two
+being refactorings without a failing test; no test was flaky, and the official harness resolves all 25 gold patches.
+\pending{Second batch: valid / tried, rejection reasons, gold check.} Our tasks are larger than those of Verified
+(Table~\ref{tab:bench}): the median gold patch changes 73 lines in 3 files, against 34 lines in 2 files for our Verified
+sample and 7 lines in 1 file for Verified as a whole. With patch size as a rough proxy for difficulty, 22 of the first 25
+tasks are above the median of the Verified tasks labelled ``1--4 hours''.
+
+\subsection{RQ1: How trustworthy is the new benchmark?}
+\label{sec:rq1}
+
+\paragraph{Most tasks have tests that reject reasonable solutions.} Of the first 25 tasks, 23 (92\%, 95\% CI 75--98\%) are rated 2 or 3 on test
+validity and 7 (28\%, 14--48\%) on the issue. Only 2 tasks (8\%) pass both. For comparison, when SWE-bench
+Verified was created, 61.1\% of 1{,}699 random SWE-bench tasks were flagged for their tests, 38.3\% for the issue, and 68.3\% were removed
+overall~\cite{openai2024verified}. The figures are not strictly comparable (their label is the most severe of three
+annotators, ours is agreed between two), but their procedure is the more severe one, so it does not explain why our rate is higher. A possible reason is our own filter: a fix that spans
+several files more often introduces new functions, settings or output formats, and its tests then use them. Three examples:
+\begin{itemize}
+  \item \texttt{black-5386}: Black crashes when files are on different drives. The issue itself proposes falling back
+  to the current directory; the test requires a different behaviour and an exact warning, so the proposed fix fails.
+  \item \texttt{scrapy-8224}: five of the six \ftp{} tests need names the issue never gives, such as the key
+  \texttt{skip\_dupefilter\_once}. Only one test checks the reported bug through its behaviour.
+  \item \texttt{celery-10606}: the issue asks to store a missing field; five of the eight \ftp{} tests check a database migration or
+  a fallback that it does not mention.
+\end{itemize}
+In five tasks the new tests import a name that exists only after the fix: unless a solution guesses that name, the test file does not even load.
+These are the \emph{narrow} and \emph{wide} tests that OpenAI describes in its audit of Verified~\cite{openai2026nolonger}. None
+of this is visible from execution: all 25 tasks are reproducible and solved by their gold patch.
+
+\paragraph{Two raters, one rubric, two questions.}
+\begin{table}[t]
+\centering\small
+\caption{First rating round, test validity: number of tasks per pair of scores. The horizontal and vertical lines mark the keep/remove
+boundary; the 12 disputed tasks are those in the upper right.}
+\label{tab:confusion}
+\begin{tabular}{@{}r|rr|rr@{}}
+\toprule
+ & \multicolumn{4}{c}{Second author} \\
+First author & 0 & 1 & 2 & 3 \\
+\midrule
+0 & 0 & 0 & 0 & 0 \\
+1 & 1 & 1 & 4 & 8 \\
+\midrule
+2 & 0 & 0 & 2 & 9 \\
+3 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+These numbers come from the agreed labels, and reaching them was not straightforward. In the first, independent round we agreed moderately on the issues
+(weighted $\kappa=0.47$, same side of the keep/remove boundary for 76\% of tasks), but on the tests hardly more than by chance
+($\kappa=0.11$, 52\%). The disagreement was systematic (Table~\ref{tab:confusion}): the second author gave the
+higher score in 21 of 25 tasks, and in all 12 disputed tasks the first author had given 1 and the second 2 or 3.
+
+Comparing our notes showed that we had answered different questions. The first author judged \emph{what the tests check}, that
+is, whether they exercise the behaviour described in the issue. The second judged \emph{whether another correct solution would fail
+them}, which is what the rubric asks. A test can be on topic and still reject correct solutions, as \texttt{black-5386}
+shows. We adopted the second reading for all 25 tasks and wrote the rules of Section~\ref{sec:rating}. The agreed labels are therefore the
+second author's scores accepted by both, not a new measurement, and we do not use them to claim better agreement. That can only come
+from the \nNew{} new tasks, rated independently with the new rules: weighted $\kappa=$ \kSpecTwo{} for the issues and \kTestsTwo{} for
+the tests. \pending{Comment; share of new tasks kept.}
+
+\paragraph{Plausible but incorrect patches.} \pending{Share of plausible patches that fail L1, fail L2, and are confirmed incorrect, per benchmark.
+Compare with 7.8\% and 29.6\% in \citet{wang2026solved}.}
+
+\subsection{RQ2: Resolution rates and rankings}
+\begin{table}[t]
+\centering\small
+\caption{Resolved tasks (\%, 95\% Wilson interval) per validation level.}
+\label{tab:rates}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Benchmark & Configuration & Tasks & L0 & L1 & L2 \\
+\midrule
+Ours (full) & GPT-6 Luna, low     & \nValid & \pending{--} & \pending{--} & \pending{--} \\
+            & GPT-6 Luna, medium  & \nValid & \pending{--} & \pending{--} & \pending{--} \\
+            & Qwen3.8-27B, medium & \nValid & \pending{--} & \pending{--} & \pending{--} \\
+\midrule
+Ours (kept) & all three           & \nKept  & \pending{--} & \pending{--} & \pending{--} \\
+\midrule
+Verified sample & GPT-6 Luna, low & 40 & \pending{--} & \pending{--} & \pending{--} \\
+            & GPT-6 Luna, medium  & 40 & \pending{--} & \pending{--} & \pending{--} \\
+            & Qwen3.8-27B, medium & 40 & \pending{--} & \pending{--} & \pending{--} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\pending{Text for Table~\ref{tab:rates}: rates, order of the models, cost and steps.}
+
+\paragraph{Why the agent fails.} On the first 25 tasks Luna at low effort resolved one (4\%, CI 1--20\%), and on the first 10 Verified tasks also one
+(10\%, 2--40\%). Two reasons stand out. First, the agent stops early: it never used more than 16 of its 75 steps, its median
+patch changes 13 lines against 73 in the gold patch, and it touched every file of the gold patch in only 2 of 25
+tasks. Three patches were empty because it had undone its own edits. Second, some failures say nothing about the agent: it failed all five tasks whose tests import
+an unstated name, and the task it solved is one of the only two that passed our rating.
+\pending{Check whether medium effort changes this.}
+
+\subsection{RQ3: Which choices matter?}
+\pending{Incorrect patches caught by L0, L1 and L2; rates on full versus kept tasks; cost of each check in time and money.}
+
+What we can already say concerns the rating. It removed 23 of 25 tasks that had passed every automatic check, so it was by far the most
+selective step. It was also the least reproducible one until its central question was made explicit.
+
+\subsection{Threats to validity}
+\textbf{Construct.} Ratings are subjective, and the agreed labels of the first 25 tasks come from one rater. The rules of
+Section~\ref{sec:rating} were drafted with an LLM (Claude), and the first author read an LLM analysis of the 12 disputed tasks, which sided with the
+second author, before the agreement was recorded. For this reason only agreement on the new tasks counts as evidence.
+\textbf{Internal.} Each configuration runs once, and agents are not deterministic. x86 images are emulated on ARM laptops, which may affect
+timing. Tasks whose tests hang without the fix may be rejected by our time limit. \pending{State how the hung scrapy tasks were handled.}
+\textbf{External.} The benchmark is small, Python only, and drawn from five repositories that are easy to install; Luna and Qwen are two
+models in one scaffold. Intervals are wide, and we do not generalise from differences between benchmarks.
