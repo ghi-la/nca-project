@@ -25,3 +25,28 @@ If the issue does not name it, the agent cannot guess it -> usually tests_score 
 A task is kept if **both raters give <= 1 on both scores**. Disagreements across the
 1/2 boundary are discussed and resolved together (record the final decision in the notes).
 Agreement is reported with Cohen's kappa (computed by `kappa.py`).
+
+## Decision rules v2 (draft from the midway feedback: agree on it in the meeting, then re-rate)
+Midway agreement was low (tests_score: weighted κ = 0.11) because the two raters read the
+score-2 example differently. These rules make it explicit; edit them before re-rating if you disagree.
+
+- **T1, hidden names.** A FAIL_TO_PASS test that imports or calls a new name (function, class,
+  argument, option, attribute) that the issue does not give → tests_score **≥ 2**,
+  *unless* the name is the only natural choice from the existing code (e.g. it mirrors an existing
+  sibling API, or the issue quotes the call that must work) → 1.
+- **T2, exact text.** A test that asserts an exact message, repr or format the issue does not state → **≥ 2**,
+  unless the text already exists in the code base and the fix only has to reuse it → 1.
+- **T3, extra behaviour.** Tests that check behaviour the issue does not ask for (other features of
+  the same PR, refactorings, internal caches) → **3** if that is what most F2P tests check, otherwise 2.
+- **T4, approach.** If the issue lists several acceptable fixes and the tests only accept one → **≥ 2**.
+- **S1, spec.** Rate the spec from `problem_statement` only (the agent never sees hints or comments).
+- **One reasonable fix.** For tests_score, imagine one concrete alternative fix that satisfies the
+  issue; write it in the notes when you give ≥ 2.
+
+Process: discuss the disputed tasks with `DISCUSS.md` (from `discuss_sheet.py`), pick 3–4 of them as
+calibration examples (write their agreed scores and the rule used below), then both re-rate **all**
+tasks blind with rules v2 into `rating_<name>_v2.csv` and run `kappa.py` again. Report κ before/after.
+
+### Calibration examples (fill in after the meeting)
+| task | spec | tests | rule | why |
+|---|---|---|---|---|

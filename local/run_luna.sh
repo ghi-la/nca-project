@@ -10,6 +10,11 @@
 #   EVAL=0 ...                                      # inference only, no harness eval
 #   SUBSET=/path/to/dataset SPLIT=test ...          # our own tasks (need image_name per instance)
 #   our benchmark: SUBSET=<nca-tasks>/dataset SPLIT=test TASK_REPO=<nca-tasks> SLICE=0:25 OUT=luna_nca ./run_luna.sh
+#   open model (vLLM on the cluster, reached through an SSH tunnel on localhost:8200):
+#     MODEL=hosted_vllm/Qwen/Qwen3.8-27B API_BASE=http://localhost:8200/v1 TEMPERATURE=1.0 \
+#     REASONING_EFFORT=medium WORKERS=4 SLICE=0:25 OUT=qwen_nca ... ./run_luna.sh
+#     (cost is $0: the model is registered with zero price in model_registry.json, so cost
+#      tracking stays on and no OPENAI_API_KEY is needed)
 #
 # Based on the TA template (nca-project/scratch/template-nca/eval.sh) and Alessandro's
 # 1_evaluation/run_gpt_5_mini.sh:
@@ -45,6 +50,7 @@ OUT="${OUT:-}"
 EVAL="${EVAL:-1}"
 EVAL_JOBS="${EVAL_JOBS:-2}"
 DRY_RUN="${DRY_RUN:-0}"
+API_BASE="${API_BASE:-}"                      # set for a self-hosted model (vLLM), e.g. http://localhost:8200/v1
 # task repo the harness builds images from: swe-bench-tasks for Verified,
 # <nca-project>/local/validation/nca-tasks for our benchmark
 TASK_REPO="${TASK_REPO:-$SWEB_DIR/swe-bench-tasks}"
@@ -65,11 +71,19 @@ STAMP="$(date +%Y%m%d_%H%M%S)"   # harness caches by run-id: keep run-ids unique
 export DOCKER_DEFAULT_PLATFORM=linux/amd64
 export LITELLM_SUPPRESS_DEBUG_INFO="True"
 export MSWEA_GLOBAL_COST_LIMIT="$GLOBAL_COST_LIMIT"
-if [[ -z "${OPENAI_API_KEY:-}" && -f "$HOME/.nca_openai" ]]; then
-  set -a; source "$HOME/.nca_openai"; set +a
-fi
-if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-  echo "ERROR: OPENAI_API_KEY not set (expected in ~/.nca_openai)" >&2; exit 1
+if [[ -n "$API_BASE" ]]; then
+  # self-hosted model: zero-price entry so litellm can compute (zero) costs with tracking on
+  export LITELLM_MODEL_REGISTRY_PATH="${LITELLM_MODEL_REGISTRY_PATH:-$NCA_ROOT/nca-project/local/model_registry.json}"
+  if [[ "$DRY_RUN" != "1" ]] && ! curl -fsS "$API_BASE/models" > /dev/null; then
+    echo "ERROR: $API_BASE not reachable (is the vLLM job running and the SSH tunnel open?)" >&2; exit 1
+  fi
+else
+  if [[ -z "${OPENAI_API_KEY:-}" && -f "$HOME/.nca_openai" ]]; then
+    set -a; source "$HOME/.nca_openai"; set +a
+  fi
+  if [[ -z "${OPENAI_API_KEY:-}" ]]; then
+    echo "ERROR: OPENAI_API_KEY not set (expected in ~/.nca_openai)" >&2; exit 1
+  fi
 fi
 
 # ---------- Commands ----------
@@ -88,6 +102,7 @@ infer_cmd() {  # $1 = output dir
   )
   [[ -n "$TEMPERATURE" ]] && INFER_CMD+=(-c "model.model_kwargs.temperature=$TEMPERATURE")
   [[ -n "$VERBOSITY"   ]] && INFER_CMD+=(-c "model.model_kwargs.verbosity=$VERBOSITY")
+  [[ -n "$API_BASE"    ]] && INFER_CMD+=(-c "model.model_kwargs.api_base=$API_BASE" -c model.model_kwargs.drop_params=false)
   [[ -n "$FILTER"      ]] && INFER_CMD+=(--filter "$FILTER")
   [[ -n "$SLICE"       ]] && INFER_CMD+=(--slice "$SLICE")
   return 0
@@ -125,7 +140,7 @@ echo "== Config"
 echo "  model=$MODEL effort=$REASONING_EFFORT temperature='${TEMPERATURE}' verbosity='${VERBOSITY}' steps=$STEP_LIMIT"
 echo "  cost: \$$INSTANCE_COST_LIMIT/instance, \$$GLOBAL_COST_LIMIT cap per iteration, iterations=$ITERATIONS"
 echo "  subset=$SUBSET split=$SPLIT filter='${FILTER}' slice='${SLICE}' workers=$WORKERS"
-echo "  out=$RUNS_DIR/$OUT  eval=$EVAL  task_repo=$TASK_REPO"
+echo "  out=$RUNS_DIR/$OUT  eval=$EVAL  task_repo=$TASK_REPO  api_base='${API_BASE}'"
 
 for i in $(seq 1 "$ITERATIONS"); do
   OUT_DIR="$RUNS_DIR/$OUT"

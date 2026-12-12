@@ -114,7 +114,8 @@ def main():
         w.writerow(["instance_id", "spec_score", "tests_score", "notes"])
         for t in tasks:
             w.writerow([t["instance_id"], "", "", ""])
-    (HERE / "RUBRIC.md").write_text(RUBRIC)
+    if not (HERE / "RUBRIC.md").exists():  # keep the edited rubric (decision rules v2, calibration)
+        (HERE / "RUBRIC.md").write_text(RUBRIC)
     print(f"{len(tasks)} sheets in {kit}/, template: rating_template.csv, rubric: RUBRIC.md")
 
 

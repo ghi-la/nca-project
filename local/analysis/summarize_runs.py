@@ -5,6 +5,9 @@ For each run: instances, submitted patches, resolved (L0, SWE-bench harness), co
 Reads <run>/*/*.traj.json (mini-SWE-agent) and the latest <run>/results_*.json (harness).
 
 Usage:  python summarize_runs.py [run names ...]      (default: every run in local/runs)
+        python summarize_runs.py --keep ../rating/selection_final.csv luna_nca qwen_nca
+            also reports each run restricted to the tasks whose 'final' column is 'keep'
+            (Verified tasks are never in the selection file and are left out of that table)
 Writes: runs_summary.md, runs_instances.csv (next to this script)
 """
 import csv
@@ -46,13 +49,14 @@ def summarize(run_dir: Path):
     return inst, bool(res_files)
 
 
-def main():
-    names = sys.argv[1:] or sorted(p.name for p in RUNS.iterdir() if p.is_dir())
+def table(names, keep=None):
     lines = ["| run | instances | submitted | resolved (L0) | rate [95% Wilson CI] | total cost | mean cost | mean API calls |",
              "|---|---|---|---|---|---|---|---|"]
     rows = []
     for name in names:
         inst, evaluated = summarize(RUNS / name)
+        if keep is not None:
+            inst = {i: v for i, v in inst.items() if i in keep}
         if not inst:
             continue
         n = len(inst)
@@ -65,6 +69,21 @@ def main():
         lines.append(f"| {name} | {n} | {sub} | {res if evaluated else '-'} | {rate} | ${cost:.4f} | ${cost / n:.4f} | {calls:.1f} |")
         for iid, v in sorted(inst.items()):
             rows.append({"run": name, "instance_id": iid, **v})
+    return lines, rows
+
+
+def main():
+    args = sys.argv[1:]
+    keep = None
+    if args[:1] == ["--keep"]:
+        keep = {r["instance_id"] for r in csv.DictReader(open(args[1])) if r.get("final", "").strip() == "keep"}
+        args = args[2:]
+    names = args or sorted(p.name for p in RUNS.iterdir() if p.is_dir())
+    if keep is not None:
+        k_lines, _ = table(names, keep)
+        (HERE / "runs_summary_keep.md").write_text(f"Only tasks kept by both raters ({len(keep)}):\n\n" + "\n".join(k_lines) + "\n")
+        print("\n".join(k_lines) + f"\n(written: {HERE / 'runs_summary_keep.md'})\n")
+    lines, rows = table(names)
     (HERE / "runs_summary.md").write_text("\n".join(lines) + "\n")
     with open(HERE / "runs_instances.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["run", "instance_id", "resolved", "exit", "cost", "calls"])
