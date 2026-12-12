@@ -26,9 +26,9 @@ A task is kept if **both raters give <= 1 on both scores**. Disagreements across
 1/2 boundary are discussed and resolved together (record the final decision in the notes).
 Agreement is reported with Cohen's kappa (computed by `kappa.py`).
 
-## Decision rules v2 (draft from the midway feedback: agree on it in the meeting, then re-rate)
+## Decision rules v2 (draft from the midway feedback: agree on it in the meeting, then rate the new tasks)
 Midway agreement was low (tests_score: weighted κ = 0.11) because the two raters read the
-score-2 example differently. These rules make it explicit; edit them before re-rating if you disagree.
+score-2 example differently. These rules make it explicit; edit them before rating the new tasks if you disagree.
 
 - **T1, hidden names.** A FAIL_TO_PASS test that imports or calls a new name (function, class,
   argument, option, attribute) that the issue does not give → tests_score **≥ 2**,
@@ -44,8 +44,10 @@ score-2 example differently. These rules make it explicit; edit them before re-r
   issue; write it in the notes when you give ≥ 2.
 
 Process: discuss the disputed tasks with `DISCUSS.md` (from `discuss_sheet.py`), pick 3–4 of them as
-calibration examples (write their agreed scores and the rule used below), then both re-rate **all**
-tasks blind with rules v2 into `rating_<name>_v2.csv` and run `kappa.py` again. Report κ before/after.
+calibration examples (write their agreed scores and the rule used below), then both rate **only the
+new tasks** blind with rules v2 into `rating_<name>_v2.csv` and run `kappa.py` again. The first 25 tasks
+keep their agreed labels: re-rating tasks already discussed would inflate κ. Report κ before (first 25
+tasks, rules v1) and after (new tasks, rules v2).
 
 ### Calibration examples (fill in after the meeting)
 | task | spec | tests | rule | why |

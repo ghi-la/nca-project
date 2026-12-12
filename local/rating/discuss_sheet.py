@@ -2,6 +2,8 @@
 """Sheet for the joint discussion of disputed tasks (stdlib only).
 
 Usage:  python discuss_sheet.py [selection_matteo_vs_sasha.csv]
+The raters come from the file name: selection_matteo_v2_vs_sasha_v2.csv reads rating_matteo_v2.csv
+and rating_sasha_v2.csv (any other name falls back to matteo and sasha).
 Writes: DISCUSS.md: for every task whose 'final' column is empty: both raters' scores and notes,
         the LLM rater's (if rating_claude.csv exists, for reference only), collection_error,
         a link to the kit card and empty lines for the agreed scores.
@@ -23,12 +25,18 @@ def load(name):
 def main():
     sel_path = HERE / (sys.argv[1] if len(sys.argv) > 1 else "selection_matteo_vs_sasha.csv")
     sel = list(csv.DictReader(open(sel_path)))
-    raters = {n: load(f"rating_{n}.csv") for n in ("matteo", "sasha", "claude")}
+    pair = sel_path.stem.removeprefix("selection_").split("_vs_")
+    names = pair if len(pair) == 2 else ["matteo", "sasha"]
+    raters = {n: load(f"rating_{n}.csv") for n in dict.fromkeys([*names, "claude"])}
     report = {}
     rp = HERE.parent / "validation" / "nca-tasks" / "validation_report.csv"
     if rp.exists():
         report = {r["instance_id"]: r for r in csv.DictReader(open(rp))}
     todo = [r for r in sel if not r.get("final", "").strip()]
+    for n in names:
+        missing = [r["instance_id"] for r in todo if r["instance_id"] not in raters[n]]
+        if missing:
+            sys.exit(f"rating_{n}.csv has no scores for: {', '.join(missing)}")
     out = [f"# Disputed tasks ({len(todo)}), from {sel_path.name}", "",
            "Rule of thumb from RUBRIC.md (section 'Decision rules v2'): apply the rubric example literally;",
            "a test that needs a name/message/signature the issue does not give is tests_score >= 2,",

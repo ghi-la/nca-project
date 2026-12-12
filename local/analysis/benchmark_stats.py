@@ -3,6 +3,8 @@
 
 Run from local/:
     HF_DATASETS_OFFLINE=1 <SWE-bench venv>/bin/python analysis/benchmark_stats.py
+    ... analysis/benchmark_stats.py --run runs/luna_nca_full --selection rating/selection_final.csv
+The defaults are the midway inputs (first Luna run, first rating round).
 
 Definitions (same for our tasks and for SWE-bench Verified):
   - source files: non-test .py files in the gold patch (same rule as mining/prefilter.py)
@@ -15,6 +17,7 @@ Outputs:
   analysis/benchmark_tasks.csv   one row per valid task
   analysis/benchmark_stats.md    per-repository medians/ranges and the Verified comparison
 """
+import argparse
 import collections
 import csv
 import json
@@ -49,12 +52,16 @@ def fmt(xs) -> str:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", type=pathlib.Path, default=RUN, help="GPT-6 Luna run folder (default: %(default)s)")
+    ap.add_argument("--selection", type=pathlib.Path, default=SELECTION, help="rating decisions (default: %(default)s)")
+    a = ap.parse_args()
     report = {r["instance_id"]: r for r in csv.DictReader(REPORT.open())}
-    results = sorted(RUN.glob("results_*.json"), key=lambda p: p.stat().st_mtime)
+    results = sorted(a.run.glob("results_*.json"), key=lambda p: p.stat().st_mtime)
     resolved = set(json.loads(results[-1].read_text()).get("resolved_ids", [])) if results else set()
-    preds = json.loads((RUN / "preds.json").read_text())
+    preds = json.loads((a.run / "preds.json").read_text())
     empty = {k for k, v in preds.items() if not (v.get("model_patch") or "").strip()}
-    rating = {r["instance_id"]: r["decision"] for r in csv.DictReader(SELECTION.open())}
+    rating = {r["instance_id"]: r["decision"] for r in csv.DictReader(a.selection.open())}
 
     rows = []
     for d in sorted(TASKS.iterdir()):
@@ -70,7 +77,8 @@ def main() -> None:
             f2p=int(report[iid]["f2p"]), p2p=int(report[iid]["p2p"]),
             issue_words=len((d / "problem_statement.md").read_text().split()),
             import_error=int(import_error), rating=rating.get(iid, ""),
-            luna="resolved" if iid in resolved else "empty patch" if iid in empty else "not resolved",
+            luna="resolved" if iid in resolved else "empty patch" if iid in empty
+            else "not resolved" if iid in preds else "not run",
             resolved_luna=int(iid in resolved)))
 
     with OUT_CSV.open("w", newline="") as f:
