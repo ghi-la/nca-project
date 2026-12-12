@@ -49,6 +49,12 @@ new tasks** blind with rules v2 into `rating_<name>_v2.csv` and run `kappa.py` a
 keep their agreed labels: re-rating tasks already discussed would inflate κ. Report κ before (first 25
 tasks, rules v1) and after (new tasks, rules v2).
 
-### Calibration examples (fill in after the meeting)
+### Calibration examples (agreed by both raters on 12 December 2026)
 | task | spec | tests | rule | why |
 |---|---|---|---|---|
+| psf__black-5386 | 1 | 3 | T4, T2 | The issue proposes falling back to the current directory; the test rejects that fix and also requires an exact warning text. |
+| celery__celery-10606 | 1 | 3 | T3 | 5 of the 8 FAIL_TO_PASS tests check a schema migration or a query fallback the issue never mentions. |
+| scrapy__scrapy-8224 | 1 | 2 | T1 | 5 of the 6 FAIL_TO_PASS tests need unstated names (`skip_dupefilter_once`, `supports_skip_dupefilter_once`); one test checks the reported behaviour fairly. |
+| psf__black-5297 | 1 | 2 | T2 | The issue asks to preserve the comments; the tests accept one exact layout among several valid ones. |
+
+Guiding question for every task: *can we name one reasonable fix that fails these tests?* If yes, tests_score >= 2.
