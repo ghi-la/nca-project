@@ -34,7 +34,7 @@ The runs used in the report:
 | `luna_nca_medium` | ours, 91 tasks | GPT-6 Luna, medium effort | the last 7 tasks were repeated after the $1 cap |
 | `qwen_nca_64k` | ours, 91 tasks | Qwen3.8-27B, medium, 64k context | sandbox without network |
 | `luna_verified` | Verified sample, 40 tasks | GPT-6 Luna, low effort | `l1_patchdiff.csv` = L1 through PatchDiff |
-| `qwen_verified_64k` (+ `_offline`) | Verified sample, 40 tasks | Qwen3.8-27B, 64k context | 9 tasks repeated without network |
+| `qwen_verified_64k_corrected` | Verified sample, 40 tasks | Qwen3.8-27B, 64k context | `qwen_verified_64k` with the 9 tasks that downloaded project code replaced by their offline rerun (`qwen_verified_64k_offline`) |
 
 `qwen_nca` and `qwen_verified` (32k context, sandbox with network) are kept for transparency but are **not** used: Qwen downloaded newer
 project code, in some tasks the fix itself, and the 32k context ended about half of the runs on our tasks.
