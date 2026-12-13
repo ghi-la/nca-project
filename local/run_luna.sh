@@ -51,6 +51,7 @@ OUT="${OUT:-}"
 EVAL="${EVAL:-1}"
 EVAL_JOBS="${EVAL_JOBS:-2}"
 DRY_RUN="${DRY_RUN:-0}"
+NETWORK="${NETWORK:-none}"                    # none = no internet in the sandbox, so the agent cannot download the official fix; bridge = internet on
 API_BASE="${API_BASE:-}"                      # set for a self-hosted model (vLLM), e.g. http://localhost:8200/v1
 # task repo the harness builds images from: swe-bench-tasks for Verified,
 # <nca-project>/local/validation/nca-tasks for our benchmark
@@ -106,6 +107,7 @@ infer_cmd() {  # $1 = output dir
   [[ -n "$API_BASE"    ]] && INFER_CMD+=(-c "model.model_kwargs.api_base=$API_BASE" -c model.model_kwargs.drop_params=false)
   [[ -n "$FILTER"      ]] && INFER_CMD+=(--filter "$FILTER")
   [[ -n "$SLICE"       ]] && INFER_CMD+=(--slice "$SLICE")
+  [[ "$NETWORK" == "none" ]] && INFER_CMD+=(-c 'environment.run_args=["--rm","--network","none"]')
   return 0
 }
 
@@ -140,7 +142,7 @@ EOF
 echo "== Config"
 echo "  model=$MODEL effort=$REASONING_EFFORT temperature='${TEMPERATURE}' verbosity='${VERBOSITY}' steps=$STEP_LIMIT"
 echo "  cost: \$$INSTANCE_COST_LIMIT/instance, \$$GLOBAL_COST_LIMIT cap per iteration, iterations=$ITERATIONS"
-echo "  subset=$SUBSET split=$SPLIT filter='${FILTER}' slice='${SLICE}' workers=$WORKERS"
+echo "  subset=$SUBSET split=$SPLIT filter='${FILTER}' slice='${SLICE}' workers=$WORKERS  network=$NETWORK"
 echo "  out=$RUNS_DIR/$OUT  eval=$EVAL  task_repo=$TASK_REPO  api_base='${API_BASE}'"
 
 for i in $(seq 1 "$ITERATIONS"); do
