@@ -47,6 +47,7 @@ git apply -v /tmp/cand.patch || patch --batch --fuzz=5 -p1 -i /tmp/cand.patch ||
 git apply -v - <<'EOF_NCA_TEST_PATCH_7f3a'
 {vt.ensure_nl(test_patch)}EOF_NCA_TEST_PATCH_7f3a
 {xd}
+set -x  # the trace prints the two markers below, which the parser looks for
 : '{vt.START}'
 {spec['test_cmd']} $XD {ignores} {' '.join(suite.get('paths', ['tests']))}
 : '{vt.END}'
@@ -146,12 +147,12 @@ def main():
         if not res_files:
             print("WARNING: no results_*.json in the run folder: L0 unknown, use --all")
         for iid, p in sorted(preds.items()):
-            patch = (p.get("model_patch") or "").strip()
+            patch = p.get("model_patch") or ""   # not stripped: a blank last context line is part of the patch
             if a.ids and iid not in a.ids:
                 continue
-            if not patch or (not a.all and iid not in resolved):
+            if not patch.strip() or (not a.all and iid not in resolved):
                 continue
-            work.append((iid, patch + "\n", iid in resolved))
+            work.append((iid, patch, iid in resolved))
         ctx["out"] = run / "l1"
     ctx["out"].mkdir(parents=True, exist_ok=True)
     print(f"{len(work)} task(s): " + " ".join(w[0] for w in work))
