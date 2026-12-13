@@ -138,10 +138,7 @@ index eb6dbe5..51d8f42 100644
 
 ## 3. Full test suite (L1)
 
-**2 tests** pass with the gold patch and not with this one (out of 6195). `missing` means that no test has this name with this patch. Names with line numbers (`file.md:56-58`) change when the patch moves the lines of that file: look for the same test with other numbers in the L1 log.
-
-- `tests/test_examples.py::test_docs_examples[docs/advanced/skills.md:100-111]`: missing
-- `tests/test_examples.py::test_docs_examples[docs/advanced/skills.md:56-58]`: missing
+No test broken, out of 6195 that pass with the gold patch.
 
 ## 4. Gold patch
 

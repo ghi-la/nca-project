@@ -6,6 +6,9 @@ For every task:
   candidate = agent patch (preds.json) + test patch, full suite once
   L1 breaks = tests that pass in EVERY reference run and do not pass with the agent patch
 Tests that fail or are flaky in the reference are ignored (same idea as PatchDiff's RQ1).
+Names with line numbers (`file.md:56-58`): when a patch moves the lines of that file the same test gets another
+name, so such tests are matched one to one without the numbers. Rule agreed on 13 December 2026, after seeing
+python-sdk-3719, and applied to every run.
 L1 pass = L0 resolved and no break.
 
 Run in the SWE-bench venv with Docker running. Task images are the ones built by
@@ -14,6 +17,7 @@ validate_tasks.py (rebuilt from the task folder if missing).
     python l1_full_suite.py --run ../runs/luna_nca --all            # every non-empty patch
     python l1_full_suite.py --run ../runs/luna_nca --ids scrapy__scrapy-8193
     python l1_full_suite.py --ref-only --ids psf__black-5259        # only build the reference (free, slow)
+    python l1_full_suite.py --run ../runs/luna_nca --from-logs      # only compare again, from <run>/l1/logs (no Docker)
 Writes: <run>/l1/<id>.json, <run>/l1_summary.csv;  reference cache: <tasks>/_l1_ref/<id>.json
 """
 from __future__ import annotations
@@ -22,6 +26,7 @@ import argparse
 import concurrent.futures as cf
 import csv
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -89,6 +94,31 @@ def reference(task_dir: Path, meta, spec, suite, a) -> dict | None:
     return ref
 
 
+LINES = re.compile(r":(\d+)(?:-\d+)?(?=\]?$)")  # a line number, or a range, at the end of a test name
+
+
+def match_renamed(ref: dict, res: dict) -> dict[str, str]:
+    """{reference test: candidate test} for passing reference tests whose name only differs in the line numbers.
+
+    One to one: an exact name always wins, and a candidate test is used once. If there are more candidates than
+    reference tests, the ones that do not pass are taken first, so that a failure is never hidden."""
+    known = {*ref["passing"], *ref["flaky"], *ref["failing"]}
+    line = lambda t: int(LINES.search(t).group(1))  # noqa: E731
+    free: dict[str, list[str]] = {}
+    for t in res:
+        if t not in known and LINES.search(t):
+            free.setdefault(LINES.sub("", t), []).append(t)
+    lost: dict[str, list[str]] = {}
+    for t in ref["passing"]:
+        if t not in res and LINES.search(t):
+            lost.setdefault(LINES.sub("", t), []).append(t)
+    out = {}
+    for name, tests in lost.items():
+        cands = sorted(free.get(name, []), key=lambda t: (res[t] in vt.PASS, line(t)))[: len(tests)]
+        out.update(zip(sorted(tests, key=line), sorted(cands, key=line)))
+    return out
+
+
 def check(iid: str, patch: str | None, l0: bool | None, ctx: dict, a) -> dict:
     task_dir = Path(a.tasks) / "tasks" / iid
     row = {"instance_id": iid, "l0_resolved": l0, "ref_passing": "", "ref_flaky": "", "broken": "",
@@ -105,13 +135,21 @@ def check(iid: str, patch: str | None, l0: bool | None, ctx: dict, a) -> dict:
         return {**row, "status": "reference_only"}
     logdir = ctx["out"] / "logs"
     logdir.mkdir(parents=True, exist_ok=True)
-    script = suite_script(meta, spec, suite, patch, (task_dir / "test.patch").read_text(), a.xdist)
-    vt.say(f"[{iid}] candidate run")
-    res, _ = vt.run_tests(meta["image"], script, logdir / f"{iid}.log", a.timeout, False)
+    if a.from_logs:
+        log = logdir / f"{iid}.log"
+        section = vt.test_section(log.read_text(errors="replace")) if log.exists() else None
+        res = None if section is None else vt.parse_log(section)
+    else:
+        script = suite_script(meta, spec, suite, patch, (task_dir / "test.patch").read_text(), a.xdist)
+        vt.say(f"[{iid}] candidate run")
+        res, _ = vt.run_tests(meta["image"], script, logdir / f"{iid}.log", a.timeout, False)
     if res is None:
         return {**row, "status": "candidate_failed (patch did not apply or tests did not run)"}
-    broken = [t for t in ref["passing"] if res.get(t) not in vt.PASS]
-    (ctx["out"] / f"{iid}.json").write_text(json.dumps({"broken": broken, "status": {t: res.get(t) for t in broken}}, indent=1))
+    renamed = match_renamed(ref, res)
+    status = {t: res.get(renamed.get(t, t)) for t in ref["passing"]}
+    broken = [t for t in ref["passing"] if status[t] not in vt.PASS]
+    (ctx["out"] / f"{iid}.json").write_text(json.dumps(
+        {"broken": broken, "status": {t: status[t] for t in broken}, "renamed": renamed}, indent=1))
     return {**row, "broken": len(broken), "l1_pass": bool(l0) and not broken, "status": "ok"}
 
 
@@ -124,6 +162,7 @@ def main():
     ap.add_argument("--ids", nargs="*")
     ap.add_argument("--all", action="store_true", help="every non-empty patch, not only L0-resolved ones")
     ap.add_argument("--ref-only", action="store_true", help="only compute the gold references")
+    ap.add_argument("--from-logs", action="store_true", help="compare again using the saved candidate logs")
     ap.add_argument("--ref-runs", type=int, default=2)
     ap.add_argument("--force-ref", action="store_true")
     ap.add_argument("--xdist", type=int, default=4, help="pytest -n N when xdist is installed (0 = off)")
