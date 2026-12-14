@@ -78,8 +78,20 @@ def patchdiff_l1(folder):
     return out
 
 
+def inspected_patches(out, runs):
+    """(task, patch) -> run, for the patches of other runs that are already in the inspection files."""
+    preds, seen = {}, {}
+    for r in rows_of(files(out)["matteo"]):
+        if r["run"] not in runs:
+            if r["run"] not in preds:
+                preds[r["run"]] = json.loads((LOCAL / "runs" / r["run"] / "preds.json").read_text())
+            seen.setdefault((r["instance_id"], preds[r["run"]][r["instance_id"]]["model_patch"].strip()), r["run"])
+    return seen
+
+
 def make(runs, out, verified):
     tasks = verified_tasks() if verified else our_tasks()
+    seen = inspected_patches(out, runs)
     (out / "sheets").mkdir(parents=True, exist_ok=True)
     items = []
     for run in runs:
@@ -108,7 +120,9 @@ def make(runs, out, verified):
             issues = json.loads(t["issue_numbers"]) if isinstance(t["issue_numbers"], str) else t["issue_numbers"]
             links = [f"https://github.com/{t['repo']}/issues/{n}" for n in issues]
             links.append(f"https://github.com/{t['repo']}/pull/{t['pull_number']} (gold)")
-            md = [f"# {iid} ({run})", "", *[f"- {x}" for x in links], f"- image: `{t['image_name']}`", "",
+            twin = seen.get((iid, preds[iid]["model_patch"].strip()))
+            same = [f"- **Identical to the patch of `{twin}`, already inspected: copy your own label, category and notes from that row.**"]
+            md = [f"# {iid} ({run})", "", *[f"- {x}" for x in links], f"- image: `{t['image_name']}`", *(same if twin else []), "",
                   "## 1. Issue", "", t["problem_statement"].rstrip(), "",
                   "## 2. Patch of the agent", "", fence(preds[iid]["model_patch"]), "",
                   "## 3. Full test suite (L1)", "", l1_text, "",
