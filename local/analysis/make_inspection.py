@@ -6,11 +6,15 @@
 Verified sample (making the sheets needs `datasets`: use the SWE-bench venv; comparing does not):
     ../../tools/SWE-bench/.venv/bin/python analysis/make_inspection.py --verified luna_verified qwen_verified_64k_corrected
     python3 analysis/make_inspection.py --verified --compare
+After --compare on both benchmarks:
+    python3 analysis/make_inspection.py --final                  # lists the disputed patches, then the final counts per run
 
 Writes in ../inspection/ (../inspection/verified/ with --verified):
   sheets/<instance_id>__<run>.md    issue, agent patch, L1 result, gold patch, test patch
   inspection_matteo.csv, inspection_sasha.csv    one row per patch; rows already there are never changed
   agreement.md                      with --compare
+  ../inspection/final_decisions.csv    with --final: one row per patch with a different label or category, both benchmarks.
+                                    The authors fill in label, category and reason together; their own files stay as they were.
 Labels and categories: INSTRUCTIONS.md (from Wang et al., ICSE 2026, Section 4.4).
 """
 import argparse
@@ -22,6 +26,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parent
 OUT = LOCAL / "inspection"
+BENCHMARKS = {"ours": OUT, "verified": OUT / "verified"}
+DECISIONS = OUT / "final_decisions.csv"
 RATERS = ("matteo", "sasha")
 FIELDS = ["instance_id", "run", "source", "label", "category", "notes"]
 LABELS = ["correct", "incorrect", "uncertain"]
@@ -173,14 +179,62 @@ def compare(out):
     print("\n".join(md))
 
 
+def valid(label, cat):
+    return label in LABELS and (cat in CATEGORIES if label == "incorrect" else not cat)
+
+
+def final_labels(out):
+    """(task, run) -> (label, category) of one benchmark: what both authors wrote, or their joint decision where they differ.
+    Where only the category is still to decide it is ""; where the label is, the value is None."""
+    a, b = [{(r["instance_id"], r["run"]): (r["label"].strip(), r["category"].strip()) for r in rows_of(p)} for p in files(out).values()]
+    if set(a) != set(b):
+        sys.exit(f"{out}: the two files do not list the same patches")
+    joint = {(r["instance_id"], r["run"]): (r["label"].strip(), r["category"].strip()) for r in rows_of(DECISIONS)}
+    final = {}
+    for k in a:
+        final[k] = a[k] if a[k] == b[k] and a[k][0] else joint.get(k, ("", ""))
+        if not final[k][0]:
+            final[k] = (a[k][0], "") if a[k][0] and a[k][0] == b[k][0] else None
+        elif not valid(*final[k]):
+            sys.exit(f"{DECISIONS.name}, {' '.join(k)}: not a valid label and category: {final[k]}")
+    return final
+
+
+def finalise():
+    old = rows_of(DECISIONS)
+    have, new = {(r["instance_id"], r["run"]) for r in old}, []
+    for bench, out in BENCHMARKS.items():
+        a, b = [{(r["instance_id"], r["run"]): f"{r['label'].strip()} {r['category'].strip()}".strip() for r in rows_of(p)}
+                for p in files(out).values()]
+        new += [{"benchmark": bench, "instance_id": k[0], "run": k[1], "matteo": a[k], "sasha": b[k], "label": "", "category": "", "reason": ""}
+                for k in sorted(a) if a[k] != b[k] and k not in have]
+    with open(DECISIONS, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["benchmark", "instance_id", "run", "matteo", "sasha", "label", "category", "reason"], lineterminator="\n")
+        w.writeheader()
+        w.writerows(old + new)
+    print(f"{DECISIONS.name}: {len(old)} rows kept, {len(new)} added")
+    for bench, out in BENCHMARKS.items():
+        final = final_labels(out)
+        for run in sorted({k[1] for k in final}):
+            v = [x for k, x in final.items() if k[1] == run]
+            n = {lab: sum(x is not None and x[0] == lab for x in v) for lab in LABELS}
+            cats = {c: sum(x is not None and x[1] == c for x in v) for c in CATEGORIES}
+            cats["(category to decide)"] = sum(x is not None and x[0] == "incorrect" and not x[1] for x in v)
+            print(f"{bench:9} {run:28} {len(v):3} patches: " + ", ".join(f"{n[x]} {x}" for x in LABELS)
+                  + f", {v.count(None)} to decide | " + ", ".join(f"{c} {m}" for c, m in cats.items() if m))
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="*", help="run folders in ../runs")
     ap.add_argument("--compare", action="store_true")
+    ap.add_argument("--final", action="store_true", help="joint decisions and final counts, both benchmarks")
     ap.add_argument("--verified", action="store_true", help="the runs are on the SWE-bench Verified sample")
     args = ap.parse_args()
     folder = OUT / "verified" if args.verified else OUT
-    if args.compare:
+    if args.final:
+        finalise()
+    elif args.compare:
         compare(folder)
     elif args.runs:
         make(args.runs, folder, args.verified)
