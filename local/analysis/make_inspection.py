@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Manual inspection of plausible patches (L0 resolved) on our benchmark (stdlib only).
+"""Manual inspection of plausible patches (L0 resolved), on our benchmark and on the Verified sample.
 
     python3 make_inspection.py luna_nca_medium luna_nca_full     # sheets + blank files; run again to add runs
     python3 make_inspection.py --compare                         # agreement, after both authors have finished
+Verified sample (making the sheets needs `datasets`: use the SWE-bench venv; comparing does not):
+    ../../tools/SWE-bench/.venv/bin/python analysis/make_inspection.py --verified luna_verified qwen_verified_64k_corrected
+    python3 analysis/make_inspection.py --verified --compare
 
-Writes in ../inspection/:
+Writes in ../inspection/ (../inspection/verified/ with --verified):
   sheets/<instance_id>__<run>.md    issue, agent patch, L1 result, gold patch, test patch
   inspection_matteo.csv, inspection_sasha.csv    one row per patch; rows already there are never changed
   agreement.md                      with --compare
@@ -19,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE.parent
 OUT = LOCAL / "inspection"
-FILES = {n: OUT / f"inspection_{n}.csv" for n in ("matteo", "sasha")}
+RATERS = ("matteo", "sasha")
 FIELDS = ["instance_id", "run", "source", "label", "category", "notes"]
 LABELS = ["correct", "incorrect", "uncertain"]
 CATEGORIES = ["regressive", "partial_fix", "irrelevant_change", "erroneous"]
@@ -43,18 +46,54 @@ def newest_results(run):
     return json.loads(files[-1].read_text())
 
 
-def make(runs):
-    tasks = {t["instance_id"]: t for t in map(json.loads, open(LOCAL / "validation/nca-tasks/dataset/test.jsonl"))}
-    (OUT / "sheets").mkdir(parents=True, exist_ok=True)
+def files(out):
+    return {n: out / f"inspection_{n}.csv" for n in RATERS}
+
+
+def our_tasks():
+    return {t["instance_id"]: t for t in map(json.loads, open(LOCAL / "validation/nca-tasks/dataset/test.jsonl"))}
+
+
+def verified_tasks():
+    from datasets import load_dataset  # only here: needs the SWE-bench venv
+
+    tasks = {}
+    for t in load_dataset("princeton-nlp/SWE-bench_Verified", split="test"):
+        number = t["instance_id"].rsplit("-", 1)[1]  # in SWE-bench the number is the one of the pull request
+        tasks[t["instance_id"]] = {**t, "issue_numbers": [], "pull_number": number,
+                                   "image_name": "swebench/sweb.eval.x86_64." + t["instance_id"].replace("__", "_1776_").lower()}
+    return tasks
+
+
+def patchdiff_l1(folder):
+    """L1 on Verified comes from PatchDiff's -o mode (patchdiff/summarize_testall.py)."""
+    out = {}
+    for r in rows_of(folder / "l1_patchdiff.csv"):
+        if r["status"] == "pass":
+            out[r["instance_id"]] = f"No test broken, out of {r['oracle_passed']} that pass with the gold patch (PatchDiff, -o)."
+        elif r["status"] == "fail":
+            out[r["instance_id"]] = f"**{r['broken']} tests** pass with the gold patch and not with this one (PatchDiff, -o)."
+        else:
+            out[r["instance_id"]] = f"Not measurable in PatchDiff's environment ({r['status']})."
+    return out
+
+
+def make(runs, out, verified):
+    tasks = verified_tasks() if verified else our_tasks()
+    (out / "sheets").mkdir(parents=True, exist_ok=True)
     items = []
     for run in runs:
         folder = LOCAL / "runs" / run
         preds = json.loads((folder / "preds.json").read_text())
         l1 = {r["instance_id"]: r for r in rows_of(folder / "l1_summary.csv")}
+        l1_pd = patchdiff_l1(folder) if verified else {}
         for iid in newest_results(run)["resolved_ids"]:
             t, r = tasks[iid], l1.get(iid, {})
             f2p, p2p = json.loads(t["FAIL_TO_PASS"]), json.loads(t["PASS_TO_PASS"])
-            if r.get("status") != "ok":
+            if verified:
+                l1_text = l1_pd.get(iid, "Not measured yet.")
+                source = "L1" if l1_text.startswith("**") else "L0-only"
+            elif r.get("status") != "ok":
                 source, l1_text = "L0-only", "Not measured."
             elif r["broken"] == "0":
                 source, l1_text = "L0-only", f"No test broken, out of {r['ref_passing']} that pass with the gold patch."
@@ -75,10 +114,10 @@ def make(runs):
                   "## 3. Full test suite (L1)", "", l1_text, "",
                   "## 4. Gold patch", "", fence(t["patch"]), "",
                   f"## 5. Test patch ({len(f2p)} fail-to-pass, {len(p2p)} pass-to-pass tests)", "", fence(t["test_patch"]), ""]
-            (OUT / "sheets" / f"{iid}__{run}.md").write_text("\n".join(md))
+            (out / "sheets" / f"{iid}__{run}.md").write_text("\n".join(md))
             items.append({"instance_id": iid, "run": run, "source": source, "label": "", "category": "", "notes": ""})
     items.sort(key=lambda x: (x["instance_id"], x["run"]))
-    for name, path in FILES.items():
+    for name, path in files(out).items():
         old = rows_of(path)
         have = {(r["instance_id"], r["run"]) for r in old}
         new = [x for x in items if (x["instance_id"], x["run"]) not in have]
@@ -87,15 +126,15 @@ def make(runs):
             w.writeheader()
             w.writerows(old + new)
         print(f"{path.name}: {len(old)} rows kept, {len(new)} added")
-    print(f"{len(items)} sheets in {OUT / 'sheets'}")
+    print(f"{len(items)} sheets in {out / 'sheets'}")
 
 
-def compare():
+def compare(out):
     sys.path.insert(0, str(LOCAL / "rating"))
     from kappa import cohen_kappa
 
     data = {}
-    for name, path in FILES.items():
+    for name, path in files(out).items():
         data[name] = {(r["instance_id"], r["run"]): r for r in rows_of(path)}
         for key, r in data[name].items():
             label, cat = r["label"].strip(), r["category"].strip()
@@ -116,7 +155,7 @@ def compare():
         va, vb = [f"{x[k]['label'].strip()} {x[k]['category'].strip()}".strip() for x in (a, b)]
         if va != vb:
             md.append(f"| {k[0]} | {k[1]} | {va} | {vb} |")
-    (OUT / "agreement.md").write_text("\n".join(md) + "\n")
+    (out / "agreement.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
 
 
@@ -124,10 +163,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="*", help="run folders in ../runs")
     ap.add_argument("--compare", action="store_true")
+    ap.add_argument("--verified", action="store_true", help="the runs are on the SWE-bench Verified sample")
     args = ap.parse_args()
+    folder = OUT / "verified" if args.verified else OUT
     if args.compare:
-        compare()
+        compare(folder)
     elif args.runs:
-        make(args.runs)
+        make(args.runs, folder, args.verified)
     else:
         ap.print_help()
