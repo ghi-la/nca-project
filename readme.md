@@ -145,12 +145,15 @@ gpt-4o-mini was not available in our OpenAI project.
 ```bash
 python3 analysis/make_inspection.py luna_nca_medium luna_nca_full qwen_nca_64k   # one sheet per plausible patch
 python3 analysis/make_inspection.py --compare                                     # agreement, once both authors are done
+# the same for the Verified sample: add --verified (making the sheets needs the SWE-bench venv, see the script)
+python3 analysis/make_inspection.py --final                                       # joint decisions (inspection/final_decisions.csv) and final counts
+uv run --no-project --with matplotlib python analysis/plot_validation.py          # figure of the report
 python analysis/benchmark_stats.py --run runs/luna_nca_full --selection rating/selection_final.csv
 python3 analysis/summarize_runs.py --keep rating/selection_final.csv luna_nca_full luna_nca_medium qwen_nca_64k   # run names only
 ```
 
 ## Practical notes
-- **Cost.** GPT-6 Luna cost about $0.30 (low) and $1.10 (medium) for the 91 tasks, and $0.09 (low) for the 40 Verified tasks. Qwen is free on the cluster.
+- **Cost.** GPT-6 Luna cost about $0.30 (low) and $1.10 (medium) for the 91 tasks, and $0.09 (low) and $0.21 (medium) for the 40 Verified tasks. Qwen is free on the cluster.
 - **Sandbox network.** Keep `NETWORK=none` (the default): with network access, agents can download the fix.
 - **Time.** On an Apple M4 Pro, validating a task takes 1–4 minutes, a Luna run on 91 tasks about 40 minutes, a Qwen run about 4 hours.
 - **Paths.** Scripts look for the tools in `$NCA_ROOT/tools`; set `NCA_ROOT` if your layout differs.
