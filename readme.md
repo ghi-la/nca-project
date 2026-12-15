@@ -101,7 +101,11 @@ bash analysis/verified_pull_all.sh
 env FILTER="$(cat analysis/verified_filter_all.txt)" OUT=luna_verified ./run_luna.sh
 ```
 `run_luna.sh` runs mini-SWE-agent (75 steps, $0.30 per task) and then the official harness; the agent's sandbox has no network unless
-`NETWORK=bridge`. For Qwen, start vLLM on the cluster and open a tunnel (VPN on), then run the agent on the Mac:
+`NETWORK=bridge`. Offline is the safe default, but it is not how every reported run was made: to reproduce the conditions in
+Table 2 of the report, run Luna at low effort (both benchmarks) and at medium effort (our tasks) with `NETWORK=bridge`, and Luna at medium
+effort on the Verified sample with the default `NETWORK=none`. Qwen's runs on our tasks and its 9 repeated Verified runs were offline; its
+other 31 Verified runs were online.
+For Qwen, start vLLM on the cluster and open a tunnel (VPN on), then run the agent on the Mac:
 ```bash
 # on the cluster, after copying scratch/ there (paths inside the script point to our scratch folder)
 sbatch --export=ALL,MAX_MODEL_LEN=65536 serve_qwen.slurm                 # then read the node name with: squeue --me

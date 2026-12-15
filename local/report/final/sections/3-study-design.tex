@@ -2,15 +2,29 @@
 \label{sec:design}
 
 \paragraph{Benchmarks.} \emph{Ours} is the set of \nValid{} valid tasks of Section~\ref{sec:approach}. We report results on all valid
-tasks (\emph{full}) and on those that pass the rating (\emph{kept}, \nKept{} of the \nRated{} rated). Rating is the slowest step, so beyond the first 25 tasks we rated a random sample (fixed seed) of \nNew{} new ones. The reference is a random sample (fixed seed) of 40 \emph{Verified}
+tasks (\emph{full}) and on those that pass the rating (\emph{kept}, \nKept{} of the \nRated{} rated). We first rated our first validation batch, the 25 valid tasks among the oldest five to seven candidates of each repository, which is not a random sample; we then rated a random sample (fixed seed) of \nNew{} of the remaining tasks. The reference is a random sample (fixed seed) of 40 \emph{Verified}
 tasks, drawn after applying the same filter of at least two source files. It is dominated by django (19 of 40), as is Verified itself.
 
 \paragraph{Models and agent.} We compare a proprietary model, GPT-6 Luna, through the OpenAI API, and an open-weight
 one, Qwen3.8-27B~\cite{qwen38}, served with vLLM on the USI cluster. Both run inside mini-SWE-agent~\cite{yang2024sweagent,minisweagent}, at
 a fixed commit and with its SWE-bench configuration, so that differences come from model and benchmark rather than from the
-scaffold. Each run is limited to 75 steps, plus \$0.30 per task for the paid model. Luna runs at low and at medium reasoning effort, Qwen
-at medium, so the direct comparison between models is at medium effort. The temperature is the default of each setup: 0 is requested for Luna (the client drops it if the API does not accept it) and 1.0 is used for Qwen. Each configuration produces one patch per task. The Qwen runs we report use a sandbox without network access, so that the agent
-cannot download the fix, except for 31 Verified tasks in which Qwen had not used it; the Luna runs had network access, except the one at medium effort on Verified (Section~\ref{sec:threats}). Qwen is served with a context of 64k tokens.
+scaffold. Each run is limited to 75 steps, and the paid model to \$0.30 per task. Luna runs at low and at medium reasoning effort, Qwen
+at medium, so the direct comparison between models is at medium effort. Both models sample at temperature 1.0: Qwen by our setting, and Luna because its client library (litellm 1.110.0) drops the agent's request for 0, since the API accepts no other value while reasoning is on. Each configuration produces one patch per task. Qwen is served with a context of 64k tokens.
+Network access differs between runs (Table~\ref{tab:network}), because we found only during the experiments that an agent can download the fix (\S\ref{sec:threats}).
+\begin{table}[H]
+  \centering\small
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Configuration & Ours (\nValid{} tasks) & Verified sample (40 tasks) \\
+    \midrule
+    GPT-6 Luna, low     & online, no download & online, no download \\
+    GPT-6 Luna, medium  & online, 1 download (unsolved task) & offline \\
+    Qwen3.8-27B, medium & offline & 9 offline, 31 online, no download \\
+    \bottomrule
+  \end{tabular}
+  \caption{Network access of the agent sandbox. A download is an agent fetching project code; offline Qwen runs repeat online runs that did (\S\ref{sec:threats}).}
+  \label{tab:network}
+\end{table}
 
 \paragraph{Validation levels.} Patches are judged at up to three increasingly strict levels:
 \begin{itemize}
@@ -21,12 +35,8 @@ cannot download the fix, except for 31 Verified tasks in which Qwen had not used
   (\texttt{python-sdk-3719}) and applied it to every run.
   \item \textbf{L2}: L1 plus differential testing with \tool~\cite{wang2026solved}. It uses call traces to find functions affected by
   the patches, asks an LLM for tests of those functions, and keeps the non-flaky tests that tell the generated patch from the gold
-  patch. We apply L2 to the Verified sample only, for the reasons given below, and only to tasks resolved by both Luna at low effort and Qwen, so that
-  their patches can be compared. We planned the order \texttt{django-12155} and \texttt{pytest-8399} (one check each, as both models wrote the same patch), then \texttt{django-14631} and \texttt{django-15561} for both models, then the remaining tasks; only the first run finished in the time we had. We check a patch that both
-  models wrote only once, and put last the two tasks whose gold patch fails its tests in the environment that \tool{} builds. The tests are
-  written by Qwen3.8-27B instead of the gpt-4o-mini of the original study, which our API project did not include. We turned off its reasoning mode, because with it no
-  call finished in time, and limited each answer to 8{,}192 tokens, the limit \tool{} sets for another of its models. The task list and these settings
-  were fixed before any L2 result was available.
+  patch. We planned L2 for the Verified sample only, for the reasons given below, on the tasks resolved by both Luna at low effort and Qwen. The tests are written by Qwen3.8-27B without its reasoning mode, instead of the gpt-4o-mini of the original study,
+  which our API project did not include. The task list and these settings were fixed before any L2 result was available. In the time we had, L2 finished for one task only.
 \end{itemize}
 On the Verified sample, L1 comes from the mode of \tool{} that runs all developer tests.
 A difference from the gold patch is not proof of an error, and passing every test is not proof of correctness. Both authors therefore
@@ -34,11 +44,7 @@ inspect, separately, \emph{all} plausible patches on both benchmarks, reading th
 correct, incorrect or uncertain, with the categories of \citet{wang2026solved}. This covers
 all three configurations on both benchmarks. Where our labels differ we decide together afterwards, in a separate file: the individual labels stay as they were, and the agreement is computed on them.
 
-\paragraph{Why PatchDiff does not run on our benchmark.} The idea behind \tool{} applies to any pair of patches, but its public implementation is written for SWE-bench Verified. It always loads the
-Verified dataset, builds the environments through an older SWE-bench harness (version 2.0.12), and relies on installation and test commands
-listed by hand for a fixed set of projects. None of our repositories is among them, and our tasks use the format of the current
-harness. Supporting them would mean replacing the part of the tool that builds and runs environments and then validating it again, which
-was not feasible within this project. On our tasks the manual inspection therefore takes the place of L2.
+\paragraph{Why PatchDiff does not run on our benchmark.} The idea behind \tool{} applies to any pair of patches, but its public implementation is written for SWE-bench Verified: it always loads the Verified dataset, builds environments through an older SWE-bench harness (2.0.12), and relies on installation and test commands listed by hand for a fixed set of projects, none of ours. Supporting our tasks would mean replacing and validating again the part that builds and runs environments, which was not feasible within this project. On our tasks the manual inspection takes the place of L2.
 
 \paragraph{Measures.} For \textbf{RQ1} we report the share of tasks with an inadequate issue or tests, the agreement
 between raters, and the share of plausible patches that prove incorrect. For \textbf{RQ2} we report resolution rates per

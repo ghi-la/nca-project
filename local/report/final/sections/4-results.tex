@@ -17,8 +17,8 @@
     All & 91 & 2 (2--9) & 63 (3--903) & 6 & 154 & 277 \\
     \bottomrule
   \end{tabular}
-  \caption{Valid tasks per repository: median (range) of non-test source files and changed lines in the gold patch, tests
-  found by our validation, and issue length in words.}
+  \caption{Valid tasks per repository: median (range) of non-test source files and changed lines in the gold patch, and median
+  number of \ftp{} and \ptp{} tests found by our validation and of words in the issue.}
   \label{tab:bench}
 \end{table}
 
@@ -34,8 +34,7 @@ difficulty, 69 of our \nValid{} tasks are above the median of the Verified tasks
 \paragraph{Most tasks have tests that reject reasonable solutions.} Of the first 25 tasks, 23 (92\%, 95\% CI 75--98\%) are rated 2 or 3 on test
 validity and 7 (28\%, 14--48\%) on the issue. Only 2 tasks (8\%) pass both. For comparison, when SWE-bench
 Verified was created, 61.1\% of 1{,}699 random SWE-bench tasks were flagged for their tests, 38.3\% for the issue, and 68.3\% were removed
-overall~\cite{openai2024verified}. The figures are not strictly comparable (their label is the most severe of three
-annotators, ours is agreed between two), but their procedure is the more severe one, so it does not explain why our rate is higher. A possible reason is our own filter: a fix that spans
+overall~\cite{openai2024verified}. The figures are not strictly comparable: their label is the most severe of three annotators, which should raise their rate, while ours is agreed between two, and our rules T1--T4 may be stricter than their annotators' reading. As we did not rate Verified tasks with our card, the gap may come from the raters as well as from the tasks. One possible reason in the tasks, which we did not test, is our own filter: a fix that spans
 several files more often introduces new functions, settings or output formats, and its tests then use them. Three examples:
 \begin{itemize}
   \item \texttt{black-5386}: Black crashes when files are on different drives. The issue itself proposes falling back
@@ -45,7 +44,7 @@ several files more often introduces new functions, settings or output formats, a
   \item \texttt{celery-10606}: the issue asks to store a missing field; five of the eight \ftp{} tests check a database migration or
     a fallback that it does not mention.
 \end{itemize}
-In five tasks the new tests import a name that exists only after the fix: unless a solution guesses that name, the test file does not even load.
+In five of these 25 tasks (12 of all \nValid) the new tests import a name that exists only after the fix: unless a solution guesses that name, the test file does not even load.
 These are the \emph{narrow} and \emph{wide} tests that OpenAI describes in its audit of Verified~\cite{openai2026nolonger}. None
 of this is visible from execution: all 25 tasks are reproducible and solved by their gold patch.
 
@@ -83,7 +82,8 @@ We then rated \nNew{} new tasks, drawn at random, with the new rules. Each autho
 $\kappa$ is \kSpecTwo{} for the issues and \kTestsTwo{} for the tests, and on each scale we were on the same side of the keep/remove boundary for 29 of 30 tasks.
 The tasks are different and we had already discussed the first 25, so we cannot say how much of the improvement is due to the rules themselves.
 Of the \nNew{} new tasks, 7 were kept (23\%, 95\% CI 12--41\%), against 2 of the first 25; overall \nKept{} of the \nRated{} rated tasks
-(16\%, 9--28\%) pass the rating.
+(16\%, 9--28\%) pass the rating. As the first 25 are not a random sample, the 30 new tasks give the better estimate for the whole
+benchmark: about one task in four passes the rating.
 
 \begin{figure}[H]
   \centering
@@ -96,18 +96,21 @@ Of the \nNew{} new tasks, 7 were kept (23\%, 95\% CI 12--41\%), against 2 of the
 The full test suite rejects 2 of them (6\%, 2--21\%), both for the same task, \texttt{python-sdk-3776}: the two Luna patches pass the
 task's tests but break 9 other tests, which check the capabilities a server advertises. All 10 plausible Qwen patches pass L1.
 Manual inspection finds many more. Both authors labelled all 31 patches separately and gave the same label to every one (Cohen's
-$\kappa=1.00$); they disagreed only on the category of one patch. They judged 11 patches incorrect (35\%, 21--53\%; Figure~\ref{fig:validation}): 3 of 9 for Luna at low
+$\kappa=1.00$); they disagreed only on the category of one patch. Part of this agreement is easy to explain: for most incorrect patches the deciding question
+is mechanical (see below), and on Verified, where it is not, we agreed less. They judged 11 patches incorrect (35\%, 21--53\%; Figure~\ref{fig:validation}): 3 of 9 for Luna at low
 effort, 5 of 12 at medium effort and 3 of 10 for Qwen. Almost all are \emph{regressive}: they fix the reported case but change behaviour
-that no test of the task checks. In 7 of the 11, a black patch changes the default, stable style, which black changes only behind its
-preview flag; two patches make a server advertise capabilities it did not advertise before; one loses the error status of a server's trace when a tool fails; and only one is a partial fix. The full test suite catches only 2 of the 11. On Verified, \citet{wang2026solved}
-find that 7.8\% of plausible patches fail the developer tests, and from a manual inspection of the patches flagged by \tool{} they estimate that
-11.0\% are incorrect. Our share is three times as high, but the two are not directly comparable: they inspected a sample of flagged patches and
-left two thirds of it undecided, while we inspected all 31 patches and decided every one.
+that no test of the task checks. In 7 of the 11, a black patch changes the default, stable style. Black's stability policy allows such changes only in the first release of a
+calendar year, and new formatting goes behind the \texttt{--preview} flag first~\cite{blackstability}; the gold patches of these tasks do so, the agents' patches do not. Two patches make a server advertise capabilities it did not advertise before; one loses the error status of a server's trace when a tool fails; and only one is a partial fix. The full test suite catches only 2 of the 11.
+The share therefore depends heavily on one repository: all 8 plausible black patches are incorrect, and without black 3 of 23 patches are (13\%, 5--32\%).
+
+On Verified, \citet{wang2026solved} find that 7.8\% of plausible patches fail the developer tests and estimate from a manual inspection that 11.0\% are incorrect. Our share is three times as high, mostly because of black; also, they inspected a sample of flagged patches and left two thirds of it undecided, while we decided all 31.
+
 On our Verified sample there are also 31 plausible patches, for 15 distinct tasks. We inspected them in the same way and gave the same label to 26 (84\%,
 $\kappa=0.59$). Some patches are identical across configurations; of the 25 different ones, we agreed on 22 ($\kappa=0.71$).
 We settled the differences together: 7 of the 31 patches are incorrect (23\%, 11--40\%), none of 7 for Luna at low effort, 2 of 10 at medium effort and
-5 of 14 for Qwen. The share is lower than on our tasks (35\%), but with these numbers the difference may be chance (Fisher's exact test $p=0.40$). The errors
-are of another kind: 4 of the 7 are partial fixes and 2 are regressive, while on our tasks 10 of 11 are regressive. None of the 7 fails L1: the full test suite could be run for 6 of them (not for \texttt{pylint-6528}), and none of the 6 breaks a developer test. L2 cannot catch them either, because it covers only tasks that Luna at low effort also resolved, and none of those patches is incorrect.
+5 of 14 for Qwen. The share is lower than on our tasks (35\%), but with these numbers the difference may be chance (Fisher's exact test $p=0.40$), and without black the order reverses (13\% on ours). The errors
+are of another kind: 4 of the 7 are partial fixes and 2 are regressive, while on our tasks 10 of 11 are regressive. None of the 6 for which the full test suite could run (all but \texttt{pylint-6528}) breaks a developer test. L2 cannot catch them either, because it covers only tasks that Luna at low effort also resolved, and none of those patches is incorrect.
+
 The inspection also showed that the gold patch is not always right. In two Verified tasks we ran an input on which the gold patch gives a wrong
 result and the plausible patch of Luna at medium effort does not: in \texttt{sympy-17318} the gold patch simplifies $\sqrt{1+2\sqrt{2}i}$, which
 equals $\sqrt{2}+i$, to $\sqrt{2}-1$, and in \texttt{django-11138} it finds a row stored in Paris time under the wrong hour. A difference from the gold
@@ -117,42 +120,39 @@ incorrect, because a single time in the hour repeated when clocks go back makes 
 \subsection{RQ2: Resolution rates and rankings}
 \begin{table}[H]
   \centering\small
-  \begin{tabular}{@{}llccccc@{}}
+  \begin{tabular}{@{}llcccc@{}}
     \toprule
-    Benchmark & Configuration & Tasks & L0 & L1 & Inspected & L2 \\
+    Benchmark & Configuration & Tasks & L0 & L1 & Inspected \\
     \midrule
-    Ours (full) & GPT-6 Luna, low     & \nValid & 9.9 (5--18)  & 8.8 (5--16)  & 6.6 (3--14) & n/a \\
-    & GPT-6 Luna, medium  & \nValid & 13.2 (8--22) & 12.1 (7--20) & 7.7 (4--15) & n/a \\
-    & Qwen3.8-27B, medium & \nValid & 11.0 (6--19) & 11.0 (6--19) & 7.7 (4--15) & n/a \\
+    Ours (full) & GPT-6 Luna, low     & \nValid & 9.9 (5--18)  & 8.8 (5--16)  & 6.6 (3--14) \\
+    & GPT-6 Luna, medium  & \nValid & 13.2 (8--22) & 12.1 (7--20) & 7.7 (4--15) \\
+    & Qwen3.8-27B, medium & \nValid & 11.0 (6--19) & 11.0 (6--19) & 7.7 (4--15) \\
     \midrule
-    Ours (kept) & GPT-6 Luna, low     & \nKept  & 44 (19--73)  & 44 (19--73)  & 33 (12--65) & n/a \\
-    & GPT-6 Luna, medium  & \nKept  & 44 (19--73)  & 44 (19--73)  & 33 (12--65) & n/a \\
-    & Qwen3.8-27B, medium & \nKept  & 33 (12--65)  & 33 (12--65)  & 22 (6--55)  & n/a \\
-    \midrule
-    Verified sample & GPT-6 Luna, low & 40 & 17.5 (9--32) & 4 of 4 & 17.5 (9--32) & 0 of 1 \\
-    & GPT-6 Luna, medium  & 40 & 25.0 (14--40) & 6 of 6 & 20.0 (10--35) & 0 of 1 \\
-    & Qwen3.8-27B, medium & 40 & 35.0 (22--50) & 9 of 9 & 22.5 (12--38) & 0 of 1 \\
+    Verified sample & GPT-6 Luna, low & 40 & 17.5 (9--32) & 17.5 (9--32)$^\dagger$ & 17.5 (9--32) \\
+    & GPT-6 Luna, medium  & 40 & 25.0 (14--40) & 25.0 (14--40)$^\dagger$ & 20.0 (10--35) \\
+    & Qwen3.8-27B, medium & 40 & 35.0 (22--50) & 35.0 (22--50)$^\dagger$ & 22.5 (12--38) \\
     \bottomrule
   \end{tabular}
   \caption{Resolved tasks (\%, 95\% Wilson interval) per validation level. \emph{Inspected}: plausible patches judged correct by both authors, after discussion where they differed.
-  L2 is not available for our tasks (\S\ref{sec:design}). On Verified, L1 and L2 give the patches that pass, out of those that could be measured; identical patches share one result.}
+    $^\dagger$On Verified, L1 could be measured for 4, 6 and 9 distinct plausible patches, and all of them pass; the others (\S\ref{sec:threats}) are counted as passing.
+  L2 is not shown: it finished for one Verified task only. The \nKept{} kept tasks are not shown either: their intervals span about 50 points; the counts are in \S\ref{sec:rq3}.}
   \label{tab:rates}
 \end{table}
 On our tasks the three configurations are close: Luna at medium effort resolves 12 tasks, Qwen 10 and Luna at low effort 9, and all
 intervals overlap. The order is not reliable: Luna medium and Qwen solve 7 tasks in common, and each solves some the other does not
 (5 against 3, exact McNemar test $p=0.73$). Neither the full test suite nor the inspection changes the order much: after inspection the three configurations resolve 6, 7 and 7 tasks. The configurations differ more in how
-they work than in how often they succeed. Luna at low effort uses a median of 11 steps and costs \$0.30 for all \nValid{} tasks; at medium
-effort it uses 14 steps and costs about \$1.10, roughly three times as much for 3 more tasks. Qwen, free on the university cluster, uses a
+they work than in how often they succeed. Luna at low effort uses a median of 11 steps and costs \$0.30 in total for all \nValid{} tasks (\$0.003 per task); at medium
+effort it uses 14 steps and costs \$0.92 in total (\$0.01 per task), three times as much for 3 more tasks. Qwen, free on the university cluster, uses a
 median of 36 steps, and 25 of its runs end without a patch: 17 because the conversation exceeds the model's context of 64k tokens and 8 at
 the limit of 75 steps.
 
 On the Verified sample Qwen comes first at L0. It resolves 14 of the 40 tasks (35\%), against 10 for Luna at medium effort and 7 at low effort. Only the
 distance from Luna at low effort is larger than chance would explain: Qwen resolves the same 7 tasks and 7 more (exact McNemar test
-$p=0.016$). At medium effort, the fairer comparison, the two share 9 tasks, Qwen resolves 5 others and Luna 1 ($p=0.22$). With more effort Luna resolves
-3 more tasks, the same gain as on our benchmark, for \$0.21 instead of \$0.09. All three configurations have a higher rate on Verified than on our tasks, but
+$p=0.016$). At medium effort, the fairer comparison, the two share 9 tasks, Qwen resolves 5 others and Luna 1 ($p=0.22$). As network access differed between these runs (Table~\ref{tab:network}), we read Qwen's lead with caution. With more effort Luna resolves
+3 more tasks, the same gain as on our benchmark, for \$0.21 instead of \$0.09 in total for the 40 tasks. All three configurations have a higher rate on Verified than on our tasks, but
 only for Qwen is the difference clear, 35\% against 11\% (Fisher's exact test $p=0.002$); for Luna it may be chance ($p=0.25$ at low effort, $p=0.13$ at
 medium). Our data cannot say why Qwen gains more; one possible reason is that Verified is public since 2024,
-so a model may have seen its issues and fixes during training, while our tasks were opened after May 2026.
+so a model may have seen its issues and fixes during training, while our tasks were opened after May 2026. This protection is only partial: Qwen3.8 was released in August 2026~\cite{qwen38}, three months after our first tasks, so it too may have seen some of them.
 
 The inspection removes most of this lead. Qwen loses 5 of its 14 patches, Luna 2 of 10 at medium effort and none of 7 at low effort, which leaves 9, 8 and 7
 resolved tasks. Qwen still resolves every task that Luna resolves at low effort, but only 2 more ($p=0.50$). A ranking based on the official tests alone would
@@ -163,7 +163,8 @@ therefore have shown a clear advantage that depends largely on incorrect patches
 file that the gold patch changes. Second, some failures say nothing about the agent: no configuration solved any of the 12 tasks whose tests import a name that exists
 only after the fix.
 
-\subsection{RQ3: Which choices matter?}
+\subsection{RQ3: Which checks contribute most to a reliable benchmark?}
+\label{sec:rq3}
 On our tasks the rating matters far more than the extra tests. The full test suite changed the outcome of one task, and only for Luna.
 The rating removed 46 of the \nRated{} rated tasks that had passed every automatic check, and the models behave very differently on the two
 groups: Luna solves 4 of the \nKept{} kept tasks at both effort levels and 1 of the 46 removed ones, Qwen 3 and 3 (Fisher's exact test
@@ -172,25 +173,29 @@ $p=0.002$ for Luna, $p=0.05$ for Qwen). This is what one expects if the removed 
 until its central question was made explicit. Rating and inspection need human time; the full test suite costs only about three minutes of machine time per run.
 Inspection finds most of the incorrect patches, 11 against 2 for the full test suite. After it, the configurations resolve 3, 3 and 2 of the \nKept{} kept tasks, so even tasks that
 pass the rating do not make the tests sufficient. The same happens on Verified: two Qwen patches, for \texttt{django-11138} and \texttt{django-13512}, break
-no developer test, and both authors judged them incorrect. In all, L1 catches none of the 7 incorrect Verified patches, of which it could measure 6, and L2 measures none of them. L2 finished for one task, \texttt{django-12155}, whose patch all three configurations share and which we judged correct. In 1~h~15~min it generated 4 rounds of 10 tests, all 40 answers usable, and asked for 34 repairs; 9 of the 74 resulting test files contain tests that tell the patch from the gold patch. None concerns the reported case: they check trailing spaces in docstring lines, which the gold patch keeps and the patch removes, as Django did before either fix; a docstring made only of spaces; and whether the removed function \texttt{trim\_docstring} still exists. A second run, for \texttt{pytest-8399}, was still in its last round when our four-hour server job ended after 2.5 hours, and we do not count it. On the university cluster these runs cost only machine time.
+no developer test, and both authors judged them incorrect. In all, L1 catches none of the 7 incorrect Verified patches, of which it could measure 6, and L2 measures none of them.
+
+\paragraph{PatchDiff contributed almost nothing in our setting.} It finished for one task, \texttt{django-12155}, whose patch all three configurations share and which we judged correct. In 1~h~15~min it produced 9 test files that tell the patch from the gold patch, none about the reported case: they check details such as trailing spaces in docstrings. A run for \texttt{pytest-8399} did not finish before our cluster job ended.
+That the public implementation of \tool{}, the differential-testing tool of \citeauthor{wang2026solved}, cannot be applied to a new benchmark, and was impractical even on Verified, is itself part of our answer to RQ3.
 
 \subsection{Threats to validity}
 \label{sec:threats}
 \textbf{Construct.} Ratings are subjective, and the agreed labels of the first 25 tasks come from one rater. The rules of
 Section~\ref{sec:rating} were drafted with an LLM (Claude), and the first author read an LLM analysis of the 12 disputed tasks, which sided with the
 second author, before the agreement was recorded. The higher agreement on the new tasks may also come from that discussion, not only from the rules.
+We did not rate Verified tasks with our card, so we cannot separate the strictness of our rules from that of our tasks. Neither step was
+blind: the rating cards show no agent results, but some runs were complete when we rated the new tasks, and the inspection sheets name
+the configuration that wrote each patch.
 \textbf{Internal.} Each configuration runs once, and agents are not deterministic. x86 images are emulated on ARM laptops, which may affect
-timing. Two scrapy tasks have tests that hang without the fix instead of failing. We validated them with a limit of 60 seconds per
-test, in a separate pytest worker that is restarted when a test hangs; a limit inside the same process also made later tests fail.
+timing. Two scrapy tasks have tests that hang without the fix instead of failing; we validated them with a limit of 60 seconds per test, in a pytest worker that is restarted after a hang.
 The agents first ran with internet access in their sandbox. Qwen used it to download newer versions of the project and, in five of our
-tasks, the pull request that fixes the issue. We discarded those Qwen runs and repeated them with the network turned off. Luna did the same in
-only one task, which it did not solve, so we kept its runs. On Verified, Qwen downloaded project code in 9 of the 40 tasks; we repeated those 9 offline, which lowered its count from 18 to 14
-resolved tasks. The other 31 tasks and the run of Luna at low effort had network access but downloaded no project code; Luna at medium effort ran offline. Qwen solved one of the 9 only in the
-offline repetition, which shows the variation between runs at temperature 1.0: the drop mixes the effect of the network with that of sampling. Qwen also ran first
+tasks, the pull request that fixes the issue; we repeated all its runs on our tasks offline. On Verified it downloaded project code in 9 of the 40 tasks;
+repeating those 9 offline lowered its count from 18 to 14 resolved tasks, and it solved one of them only in the repetition, which shows the variation between
+runs at temperature 1.0. The other online runs (Table~\ref{tab:network}) downloaded no project code, except one Luna run on a task it did not solve, but we could
+not repeat them offline in the time we had, so the conditions of the comparison are not identical, above all on Verified. Qwen also ran first
 with a context of 32k tokens, which ended 48\% of its runs on our tasks without a patch; we report only the runs with 64k.
 \tool{} runs only on Verified and, for reasons of time, only on a subset of patches, so we compare the two benchmarks through the manual
-inspection, which is the same on both. Its test generator is Qwen, which also wrote some of the patches it checks. Three of the seven
-Verified patches of Luna at low effort could not be measured at L1, because the environments that \tool{} builds on our ARM laptop gave no usable result. For the two \texttt{xarray} tasks, \tool{} needs an x86 environment that could not be built there, and the L1 run of Luna's patch for \texttt{sympy-17318} did not finish within 45 minutes.
+inspection, which is the same on both. Its test generator is Qwen, which also wrote some of the patches it checks. Three of the seven Verified patches of Luna at low effort could not be measured at L1: \tool{} could not build the x86 environments of the two \texttt{xarray} tasks on our ARM laptop, and the run for \texttt{sympy-17318} did not finish within 45 minutes.
 The inspection itself is a judgement by the two people who built the benchmark, and it is less clear-cut than our full agreement on our own tasks
 suggests: on Verified we disagreed on 5 of 31 labels.
 The \emph{kept} set covers only the \nRated{} rated tasks.
